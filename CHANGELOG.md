@@ -6,6 +6,10 @@ All notable changes to Kairo are documented here.
 
 ### Added
 
+- Sign-in: `KAIRO_API_TOKEN` guards every `/api` endpoint with a bearer token (constant-time compare). The console, probes, `/api/v1/version` and `/api/v1/auth/status` stay open; `POST /api/v1/auth/check` validates a token. Without the variable the API stays open, as before.
+- Redesigned console: dark by default with a light mode, its own Kairo mark, a sign-in screen that says where the token is, Simulate / Explore / About pages, YAML upload and drop, a fail-on gate, JSON download, Markdown copy, print and Ctrl/Cmd+Enter.
+- `scripts/deploy-remote.sh` generates the token on the host on first install and keeps it across redeploys; new `--binary`, `--no-auth` and `--print-token`. `scripts/smoke-remote.sh` sends `KAIRO_TOKEN` and checks that the API refuses requests without one.
+- New README, hero, social and capability graphics with the Kairo mark.
 - `kairo rightsize` and `POST /api/v1/rightsize`: request recommendations from supplied CPU/memory usage samples with an explicit percentile and safety-margin model, a distribution-free confidence interval, and a current/optimistic/expected/conservative scenario band for removable nodes and monthly cost through the consolidation engine. Missing data (too few samples, unmatched series, containers without usage) is reported, hostile samples (NaN, infinite, negative, oversized) are rejected.
 - `kairo disruption` and `POST /api/v1/disruption`: a published 100-point disruption score per node from PDB pressure, single-replica and all-replicas-here workloads, local state, placement constraints and declared probe startup time, with factor inputs, hard blockers and `unknowns`.
 - `kairo resilience` and `POST /api/v1/resilience`: capacity-type/instance-type/zone diversity, pool and zone loss simulation without PDBs, and the findings `RESILIENCE_LOSS_UNSCHEDULABLE`, `RESILIENCE_WORKLOAD_IN_ONE_POOL`, `RESILIENCE_POOL_CONCENTRATION`, `RESILIENCE_FEW_INSTANCE_TYPES`.

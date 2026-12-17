@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <title>Kairo social card</title>
 <style>
-:root { --ink:#0d0d0c; --soft:#5a544c; --signal:#ff5a15; --deep:#cc420a; --line:#e7ded2; --warm:#fbf7f2; --pale:#fff1e9;
+:root { --ink:#0d0d0c; --soft:#5a544c; --signal:#0a84ff; --deep:#5e5ce6; --line:#e7ded2; --warm:#fbf7f2; --pale:#fff1e9;
   --blue:#2b5fd9; --green:#1f7a4d;
   --sans:'Helvetica Neue',Helvetica,Arial,sans-serif; --mono:'SF Mono',Menlo,Consolas,monospace; }
 * { box-sizing:border-box; }
@@ -43,7 +43,7 @@ h1 em { font-style:normal; color:var(--signal); }
 <body>
 <div class="bar"></div>
 <div class="wrap">
-  <div class="top"><img src="zyvor-mark.svg" alt=""><b>Zyvor</b><span>&middot;</span><span>Kairo</span><span class="r">Change intelligence</span></div>
+  <div class="top"><img src="kairo-mark.svg" alt=""><b>Kairo</b><span>&middot;</span><span>by Zyvor</span><span class="r">Change intelligence</span></div>
   <h1>Know the blast radius <em>before</em> you deploy.</h1>
   <p class="sub">Compare a cluster snapshot with proposed manifests, simulate scheduling, flag risky changes, and return a machine-readable deployment verdict.</p>
   <div class="flow">
@@ -58,7 +58,7 @@ h1 em { font-style:normal; color:var(--signal); }
     <div class="step o2"><span class="lane">VERDICT</span><span class="n">5</span>
       <h3>Decide</h3><p>Blast-radius score with LOW/MEDIUM/HIGH and SAFE/REVIEW/BLOCK — CLI, API and dashboard.</p></div>
   </div>
-  <div class="attr"><span class="tag">VERDICT</span><span>SAFE · 2 unschedulable replicas · NetworkPolicy delta on payments</span><span class="why">Illustrative</span></div>
+  <div class="attr"><span class="tag">VERDICT</span><span>BLOCK · 2 unschedulable replicas · NetworkPolicy delta on payments</span><span class="why">Illustrative</span></div>
   <div class="chips">
     <span class="chip">Deterministic</span>
     <span class="chip">KubeVirt VMs</span>

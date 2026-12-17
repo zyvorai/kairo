@@ -16,23 +16,22 @@ function HomepageHeader() {
     <header className={clsx('hero hero--primary', styles.heroBanner)}>
       <div className="container">
         <div className={clsx(styles.heroGridSingle, 'text--center')}>
+          <img className={styles.heroMark} src="/kairo/img/kairo-mark.svg" alt="" width="72" height="72" />
           <Heading as="h1" className="hero__title">
-            Know the blast radius
+            Know the blast radius.
             <br />
-            before you deploy.
+            <span className={styles.gradient}>Before you deploy.</span>
           </Heading>
           <p className="hero__subtitle">
-            Kairo is a Kubernetes change-intelligence engine — it compares a
-            cluster snapshot with proposed manifests, runs a deterministic
-            capacity simulation, and produces a machine-readable
-            SAFE/REVIEW/BLOCK verdict. One dependency-light Go binary: CLI,
-            REST API, and web dashboard.
+            Compare a cluster snapshot with a proposed change. Kairo
+            simulates placement, drains, rollouts and cost, then returns
+            SAFE, REVIEW or BLOCK. Deterministic, offline, one Go binary.
           </p>
           <div className={styles.buttons}>
             <Link
               className="button button--secondary button--lg"
               to="https://github.com/zyvorai/kairo#run-it">
-              Get Started
+              Run it in one command
             </Link>
             <Link
               className="button button--outline button--lg button--secondary"
@@ -40,9 +39,39 @@ function HomepageHeader() {
               View on GitHub
             </Link>
           </div>
+          <img
+            className={styles.shot}
+            src="/kairo/img/console-dark.jpg"
+            alt="The Kairo console showing a BLOCK verdict with its findings"
+            width="1200"
+            loading="eager"
+          />
         </div>
       </div>
     </header>
+  );
+}
+
+function Deploy() {
+  return (
+    <section className={styles.problem}>
+      <div className="container">
+        <Reveal className="row">
+          <div className="col col--8 col--offset-2 text--center">
+            <Heading as="h2" className={styles.sectionHeading}>
+              One command to a server.
+            </Heading>
+            <p>
+              <code>./scripts/deploy-remote.sh my-host my-user</code> installs
+              Kairo as a systemd service, opens the port, runs a smoke test
+              and generates an API token on the host. The console asks for
+              it at sign-in and tells you the one line that reads it.
+              Redeploys keep the token.
+            </p>
+          </div>
+        </Reveal>
+      </div>
+    </section>
   );
 }
 
@@ -97,7 +126,7 @@ function TrustBand() {
           </div>
           <div className={styles.trustBadges}>
             <img
-              src="https://img.shields.io/badge/license-Zyvor_Production_1.0-1d1d1f.svg"
+              src="https://img.shields.io/badge/license-Zyvor_Production_2.0-1d1d1f.svg"
               alt="Zyvor Production Licence v2.0"
             />
           </div>
@@ -139,6 +168,7 @@ export default function Home(): ReactNode {
       <HomepageHeader />
       <main>
         <ProblemStatement />
+        <Deploy />
         <Reveal>
           <FeatureHighlights />
         </Reveal>
