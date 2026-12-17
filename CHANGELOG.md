@@ -4,13 +4,15 @@ All notable changes to Kairo are documented here.
 
 ## Unreleased
 
+## 0.2.0 — 2026-12-17
+
 ### Added
 
 - Sign-in: `KAIRO_API_TOKEN` guards every `/api` endpoint with a bearer token (constant-time compare). The console, probes, `/api/v1/version` and `/api/v1/auth/status` stay open; `POST /api/v1/auth/check` validates a token. Without the variable the API stays open, as before.
 - Redesigned console: dark by default with a light mode, its own Kairo mark, a sign-in screen that says where the token is, Simulate / Explore / About pages, YAML upload and drop, a fail-on gate, JSON download, Markdown copy, print and Ctrl/Cmd+Enter.
 - `scripts/deploy-remote.sh` generates the token on the host on first install and keeps it across redeploys; new `--binary`, `--no-auth` and `--print-token`. `scripts/smoke-remote.sh` sends `KAIRO_TOKEN` and checks that the API refuses requests without one.
 - New README, hero, social and capability graphics with the Kairo mark.
-- Release workflow: pushing a `v*` tag builds and smoke-tests static binaries for five platforms, publishes a multi-arch image to `ghcr.io/zyvorai/kairo` (tagged `0.1.0` and `latest`, with provenance), packages the Helm chart at the tag's version and attaches checksums. The Dockerfile takes a `VERSION` build argument.
+- Release workflow: pushing a `v*` tag builds and smoke-tests static binaries for five platforms, publishes a multi-arch image to `ghcr.io/zyvorai/kairo` (tagged with the version without the `v`, and `latest`, with provenance), packages the Helm chart at the tag's version and attaches checksums. The Dockerfile takes a `VERSION` build argument.
 - Console: no sideways scroll on phones, and the verdict header stacks on small screens.
 - Console graphics: a live dial gauge for the blast radius, a findings severity strip, a cluster map in the hero, pod tiles for drains, CPU and memory bars per node for consolidation, risk bars per node for disruption, a pipeline diagram on About, and a scroll reveal. All of it respects reduced motion.
 - Helm chart `charts/kairo`: generated and kept sign-in token (`<release>-auth`), Setura Gateway API front door with TLS (or Ingress), hardened pod, PDB. CI lints it and installs it in kind.
