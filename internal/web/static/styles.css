@@ -137,3 +137,8 @@ kbd{font:11.5px ui-monospace,Menlo,monospace;background:var(--field);border:1px 
 .reveal{opacity:0;transform:translateY(18px);transition:opacity .6s ease,transform .6s ease}.reveal.in{opacity:1;transform:none}
 @media (prefers-reduced-motion:reduce){.dial-idle .needle,.map .pd.hot,.fl-line,.nb-track i,.lb-track i{animation:none}.needle{transition:none}.reveal{opacity:1;transform:none;transition:none}}
 @media (max-width:560px){.dial{width:160px;height:130px}.lb{grid-template-columns:80px 1fr 34px}}
+
+/* small screens: no sideways scroll, stack the verdict header */
+html,body{overflow-x:clip}
+@media (max-width:560px){.orbit{width:420px;height:420px;margin-left:-210px}.result-top{flex-direction:column;align-items:flex-start;gap:12px}.dial{margin:0 auto}.verdict{font-size:30px}.gate-pill,#gv>*{border-radius:16px}.map{width:100%}}
+@media (max-width:560px){.topbar{padding:10px 14px}.brand{font-size:17px;gap:8px}.nav a{padding:6px 9px;font-size:14px}}
