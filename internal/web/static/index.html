@@ -49,6 +49,7 @@ SPDX-License-Identifier: LicenseRef-Zyvor-Production-2.0
     <nav class="nav" aria-label="Primary">
       <a href="#/simulate" data-r="simulate" class="on">Simulate</a>
       <a href="#/explore" data-r="explore">Explore</a>
+      <a href="#/history" data-r="history">History</a>
       <a href="#/about" data-r="about">About</a>
       <button class="icon" id="theme" aria-label="Toggle light and dark">◐</button>
       <button class="icon hidden" id="signout" aria-label="Sign out" title="Sign out">⎋</button>
@@ -143,6 +144,14 @@ SPDX-License-Identifier: LicenseRef-Zyvor-Production-2.0
   </section>
 
   <!-- About -->
+  <section data-view="history" class="hidden">
+    <div class="page-head"><p class="kicker">History</p><h1>Every run, kept here.</h1><p class="lede">The last 20 simulations you ran in this browser, with their inputs, so you can see whether a change made things better or worse. They are stored only in this browser: nothing is sent anywhere and Kairo keeps no state on the server.</p></div>
+    <div class="panel wide-panel">
+      <div id="hist-spark"></div>
+      <div class="actions"><button class="button ghost sm" id="hist-export">Export JSON</button><button class="button ghost sm" id="hist-clear">Clear history</button></div>
+      <div id="hist-list" aria-live="polite"></div>
+    </div>
+  </section>
   <section data-view="about" class="hidden">
     <div class="page-head"><p class="kicker">About</p><h1>One engine. Every gate.</h1><p class="lede">Kairo is a single static binary: the CLI for CI, the REST API for your tools, and this console. It never contacts a cluster or a cloud.</p></div>
     <svg class="flow" viewBox="0 0 760 150" role="img" aria-label="Snapshot and change flow into the simulation, then a score and a verdict"><defs><linearGradient id="fl" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="760" y2="0"><stop offset="0" stop-color="#7d7aff"/><stop offset="1" stop-color="#64d2ff"/></linearGradient></defs><g class="fl-node"><rect x="10" y="14" width="150" height="46" rx="14"/><text x="85" y="42">Cluster snapshot</text></g><g class="fl-node"><rect x="10" y="90" width="150" height="46" rx="14"/><text x="85" y="118">Proposed change</text></g><path class="fl-line" d="M160 37C230 37 230 75 290 75M160 113C230 113 230 75 290 75"/><g class="fl-core"><rect x="290" y="45" width="130" height="60" rx="18"/><text x="355" y="81">Simulate</text></g><path class="fl-line" d="M420 75H480"/><g class="fl-node"><rect x="480" y="52" width="100" height="46" rx="14"/><text x="530" y="80">Score</text></g><path class="fl-line" d="M580 75H620"/><g class="fl-verdict"><rect x="620" y="22" width="130" height="30" rx="15" class="v-safe"/><text x="685" y="42">SAFE</text><rect x="620" y="60" width="130" height="30" rx="15" class="v-review"/><text x="685" y="80">REVIEW</text><rect x="620" y="98" width="130" height="30" rx="15" class="v-block"/><text x="685" y="118">BLOCK</text></g></svg>

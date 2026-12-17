@@ -49,7 +49,7 @@ $('lf').addEventListener('submit', async e => {
   finally { b.disabled = false; b.textContent = 'Continue'; }
 });
 $('eye').addEventListener('click', () => { const t = $('tok'); t.type = t.type === 'password' ? 'text' : 'password'; });
-$('signout').addEventListener('click', () => showLogin(''));
+$('signout').addEventListener('click', () => { histClear(); showLogin(''); });
 
 /* ---- clipboard (the plain-http fallback matters: navigator.clipboard needs a secure context) ---- */
 const toast = (m) => { const t = $('toast'); t.textContent = m; t.classList.remove('hidden'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.add('hidden'), 1800); };
@@ -72,9 +72,10 @@ $('theme').addEventListener('click', () => {
 });
 function route() {
   const r = (location.hash.replace(/^#\/?/, '') || 'simulate').split('/')[0];
-  view = ['simulate', 'explore', 'about'].includes(r) ? r : 'simulate';
+  view = ['simulate', 'explore', 'history', 'about'].includes(r) ? r : 'simulate';
   document.querySelectorAll('[data-view]').forEach(p => p.classList.toggle('hidden', p.dataset.view !== view));
   document.querySelectorAll('[data-r]').forEach(a => a.classList.toggle('on', a.dataset.r === view));
+  if (view === 'history') renderHistory();
   window.scrollTo(0, 0);
 }
 window.addEventListener('hashchange', route);
@@ -200,6 +201,72 @@ function showResult(r) {
 }
 function escapeHTML(s='') { return s.replace(/[&<>'"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;'}[c])); }
 
+/* ---- run history: the last runs and their inputs, kept in this browser only ---- */
+const HK = 'kairo-history', HMAX = 20;
+let restoring = false;
+function histLoad() { try { const a = JSON.parse(localStorage.getItem(HK) || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; } }
+function histSave(a) {
+  while (a.length) { try { localStorage.setItem(HK, JSON.stringify(a)); return; } catch (e) { a.pop(); } }
+  try { localStorage.removeItem(HK); } catch (e) {}
+}
+function histClear() { try { localStorage.removeItem(HK); } catch (e) {} }
+function histAdd(r) {
+  const n = { high: 0, medium: 0, low: 0 };
+  (r.risks || []).forEach(x => { n[x.severity === 'critical' || x.severity === 'high' ? 'high' : x.severity === 'medium' ? 'medium' : 'low']++; });
+  const cluster = $('cluster-editor').value, desired = $('desired-editor').value;
+  const a = histLoad();
+  const entry = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), t: Date.now(), name: r.clusterName, verdict: r.verdict, score: num(r.blastRadius), risks: n, unsched: num(r.unschedulablePods), cluster, desired };
+  if (a.length && a[0].cluster === cluster && a[0].desired === desired) a[0] = entry; else a.unshift(entry);
+  histSave(a.slice(0, HMAX));
+}
+function sparkline(a) {
+  const run = a.slice().reverse();
+  if (run.length < 2) return '';
+  const W = 600, H = 70, step = W / (run.length - 1);
+  const xy = run.map((p, i) => [num(i * step).toFixed(1), (H - 8 - (Math.min(100, num(p.score)) / 100) * (H - 16)).toFixed(1)]);
+  const pts = xy.map(p => p.join(',')).join(' ');
+  const dots = xy.map(p => `<circle cx="${num(p[0])}" cy="${num(p[1])}" r="4"/>`).join('');
+  return `<div class="spark-wrap"><span class="label">Blast radius, oldest to newest</span><svg class="spark" viewBox="0 0 ${W} ${H}" role="img" aria-label="Blast radius across your last runs"><polyline points="${pts}"/>${dots}</svg></div>`;
+}
+function histList(a) {
+  if (!a.length) return '<div class="result-empty"><h3>No runs yet.</h3><p>Run a simulation on the Simulate page and it shows up here.</p></div>';
+  const rows = a.map((h, i) => {
+    const prev = a[i + 1], d = prev ? num(h.score) - num(prev.score) : 0;
+    const trend = d > 0 ? 'up' : d < 0 ? 'down' : 'flat';
+    const delta = prev ? `<small class="${trend}">${signed(d)} vs previous</small>` : '';
+    return `<div class="hrow"><div class="hv ${esc(h.verdict)}">${esc(h.verdict)}</div><div class="hmain"><b>${esc(h.name)}</b><small>${esc(new Date(num(h.t)).toLocaleString())} · ${num(h.risks && h.risks.high)} high · ${num(h.risks && h.risks.medium)} medium · ${num(h.unsched)} unschedulable</small></div><div class="hscore">${num(h.score)}${delta}</div><div class="hact"><button class="button ghost sm" data-h-restore="${esc(h.id)}">Restore</button><button class="icon" data-h-del="${esc(h.id)}" aria-label="Delete this run" title="Delete this run">✕</button></div></div>`;
+  }).join('');
+  return `<div class="hlist">${rows}</div>`;
+}
+function renderHistory() {
+  const a = histLoad();
+  $('hist-spark').innerHTML = sparkline(a);
+  $('hist-list').innerHTML = histList(a);
+  $('hist-export').disabled = $('hist-clear').disabled = !a.length;
+  $('hist-clear').textContent = 'Clear history';
+}
+$('hist-list').addEventListener('click', async (e) => {
+  const del = e.target.closest('[data-h-del]'), res = e.target.closest('[data-h-restore]');
+  if (del) { histSave(histLoad().filter(h => h.id !== del.dataset.hDel)); renderHistory(); return; }
+  if (!res) return;
+  const h = histLoad().find(x => x.id === res.dataset.hRestore);
+  if (!h) return;
+  $('cluster-editor').value = h.cluster; $('desired-editor').value = h.desired; syncNodeHint();
+  location.hash = '#/simulate';
+  restoring = true;
+  try { await runSimulation(); } finally { restoring = false; }
+  toast('Restored that run’s inputs');
+});
+let clearArmed = 0;
+$('hist-clear').addEventListener('click', () => {
+  if (Date.now() - clearArmed < 4000) { histClear(); clearArmed = 0; renderHistory(); return; }
+  clearArmed = Date.now(); $('hist-clear').textContent = 'Click again to clear';
+});
+$('hist-export').addEventListener('click', () => {
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(histLoad(), null, 2)], {type: 'application/json'}));
+  a.download = 'kairo-history.json'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+});
+
 async function runSimulation() {
   setBusy(true);
   try {
@@ -207,6 +274,7 @@ async function runSimulation() {
     const data = await response.json();
     if (!response.ok) throw new Error(data.error || 'Simulation failed');
     showResult(data);
+    if (!restoring) histAdd(data);
   } catch (e) {
     $('result-empty').classList.remove('hidden'); $('result-content').classList.add('hidden');
     $('result-empty').innerHTML = `<div class="empty-glyph">!</div><h3>Couldn’t simulate.</h3><p>${escapeHTML(e.message)}</p>`;
