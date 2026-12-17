@@ -62,7 +62,7 @@ const config: Config = {
       title: 'Kairo',
       logo: {
         alt: 'Kairo',
-        src: 'img/favicon.svg',
+        src: 'img/kairo-mark.svg',
       },
       items: [
         {
@@ -91,7 +91,7 @@ const config: Config = {
           title: 'Project',
           items: [
             {label: 'GitHub', href: 'https://github.com/zyvorai/kairo'},
-            {label: 'License (Zyvor Production 1.0)', href: 'https://github.com/zyvorai/kairo/blob/main/LICENSE'},
+            {label: 'License (Zyvor Production 2.0)', href: 'https://github.com/zyvorai/kairo/blob/main/LICENSE'},
           ],
         },
         {

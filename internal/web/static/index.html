@@ -3,271 +3,157 @@ Copyright 2026 Zyvor AI Labs · https://zyvor.dev
 SPDX-License-Identifier: LicenseRef-Zyvor-Production-2.0
 -->
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="dark">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <meta name="description" content="Kairo predicts Kubernetes change blast radius before deployment." />
-  <meta name="theme-color" content="#fbfbfd" />
-  <title>Kairo — Know before you deploy</title>
-  <link rel="icon" href="/zyvor-mark.svg" type="image/svg+xml" />
+  <meta name="description" content="Kairo predicts the blast radius of a Kubernetes change before you deploy." />
+  <meta name="color-scheme" content="dark light" />
+  <title>Kairo — Know the blast radius before you deploy</title>
+  <link rel="icon" href="/kairo-mark.svg" type="image/svg+xml" />
+  <script>try{document.documentElement.dataset.theme=localStorage.getItem('kairo-theme')||'dark'}catch(e){}</script>
   <link rel="stylesheet" href="/styles.css" />
 </head>
 <body>
-  <header class="nav-shell" id="nav-shell">
-    <nav class="nav" aria-label="Primary navigation">
-      <a class="brand" href="https://zyvor.dev" target="_blank" rel="noopener" aria-label="Zyvor home">
-        <svg class="brand-mark" width="18" height="18" viewBox="0 0 18 18" aria-hidden="true">
-          <path d="M2 2h14L6.6 16H16" fill="none" stroke="#ff5a15" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
-        </svg>
-        <span class="brand-word"><span class="brand-zyvor">zyvor</span> Kairo</span>
-      </a>
-      <div class="nav-links" aria-label="Product navigation">
-        <a href="#overview">Overview</a>
-        <a href="#simulation">Simulator</a>
-        <a href="#explore">Explore</a>
-        <a href="#architecture">Architecture</a>
-        <a href="https://github.com/zyvorai/kairo" rel="noreferrer">GitHub</a>
-      </div>
-      <a class="nav-cta" href="#simulation">Try the demo</a>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs><linearGradient id="krg" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#7d7aff"/><stop offset="1" stop-color="#64d2ff"/></linearGradient></defs>
+  <symbol id="kr-mark" viewBox="0 0 64 64"><rect width="64" height="64" rx="16" fill="#0b0b12"/><circle cx="32" cy="32" r="19" fill="none" stroke="url(#krg)" stroke-width="5" stroke-linecap="round" stroke-dasharray="102 17.4" transform="rotate(-52 32 32)"/><path d="M32 32 43.2 20.4" stroke="#fff" stroke-width="4" stroke-linecap="round"/><circle cx="32" cy="32" r="3.4" fill="#fff"/></symbol>
+</svg>
+
+<!-- Sign-in -->
+<main id="login" class="login hidden">
+  <div class="login-card">
+    <svg class="login-mark" width="64" height="64" aria-hidden="true"><use href="#kr-mark"/></svg>
+    <h1>Kairo</h1>
+    <p class="login-sub">Sign in with this instance's API token to run simulations.</p>
+    <form id="lf" autocomplete="off">
+      <label class="field" for="tok">API token</label>
+      <div class="tokrow"><input id="tok" type="password" spellcheck="false" autocomplete="off" autocapitalize="off" aria-describedby="lerr"/><button type="button" class="eye" id="eye" aria-label="Show token">◐</button></div>
+      <div class="err" id="lerr" role="alert" aria-live="polite"></div>
+      <button class="button primary wide" id="lgo" type="submit">Continue</button>
+    </form>
+    <details class="help"><summary>Where do I find the token?</summary>
+      <p>Installed with <code>scripts/deploy-remote.sh</code>? Read it on the host:</p>
+      <div class="cmd"><code id="cmd1">sudo grep KAIRO_API_TOKEN /etc/kairo/kairo.env | cut -d= -f2</code><button type="button" class="copy" data-copy="cmd1" aria-label="Copy command">Copy</button></div>
+      <p>Installed on Kubernetes? Read it from the cluster:</p>
+      <div class="cmd"><code id="cmd2">kubectl -n kairo get secret kairo-auth -o jsonpath='{.data.token}' | base64 -d; echo</code><button type="button" class="copy" data-copy="cmd2" aria-label="Copy command">Copy</button></div>
+      <p>Running it yourself? Use the value of <code>KAIRO_API_TOKEN</code>.</p></details>
+    <div class="fine">The token stays in this browser tab only and is sent as a bearer header to this instance. No external services.</div>
+  </div>
+</main>
+
+<!-- App -->
+<div id="app" class="hidden">
+  <header class="topbar" id="nav-shell">
+    <a class="brand" href="#/simulate" aria-label="Kairo home"><svg width="30" height="30" aria-hidden="true"><use href="#kr-mark"/></svg><span>Kairo</span></a>
+    <nav class="nav" aria-label="Primary">
+      <a href="#/simulate" data-r="simulate" class="on">Simulate</a>
+      <a href="#/explore" data-r="explore">Explore</a>
+      <a href="#/about" data-r="about">About</a>
+      <button class="icon" id="theme" aria-label="Toggle light and dark">◐</button>
+      <button class="icon hidden" id="signout" aria-label="Sign out" title="Sign out">⎋</button>
     </nav>
   </header>
 
-  <main id="top">
-    <section class="hero" id="overview">
-      <div class="hero-copy-wrap">
-        <p class="eyebrow reveal">Kubernetes change intelligence</p>
-        <h1 class="reveal delay-1">Know before<br/><span>you deploy.</span></h1>
-        <p class="hero-copy reveal delay-2">Kairo simulates a proposed Kubernetes change against a model of your cluster, then shows the operational blast radius before production does.</p>
-        <div class="hero-actions reveal delay-3">
-          <a class="button primary" href="#simulation">Run a simulation</a>
-          <a class="text-link" href="#architecture">See how Kairo works <span aria-hidden="true">›</span></a>
+  <!-- Simulate -->
+  <section data-view="simulate">
+    <div class="hero">
+      <svg class="orbit" viewBox="0 0 400 400" aria-hidden="true"><circle cx="200" cy="200" r="150" fill="none" stroke="url(#krg)" stroke-width="2" stroke-dasharray="880 62" opacity=".55"/><circle cx="200" cy="200" r="110" fill="none" stroke="currentColor" stroke-width="1" opacity=".12"/><g class="hand"><line x1="200" y1="200" x2="200" y2="60" stroke="url(#krg)" stroke-width="3" stroke-linecap="round"/><circle cx="200" cy="52" r="7" fill="#64d2ff"/></g><circle cx="200" cy="200" r="6" fill="currentColor"/></svg>
+      <p class="kicker">Kubernetes change intelligence</p>
+      <h1>Know the blast radius.<br/><span>Before you deploy.</span></h1>
+      <p class="lede">Compare a cluster snapshot with a proposed change. Kairo simulates placement, drains, rollouts and costs, then returns SAFE, REVIEW or BLOCK.</p>
+      <div class="cta"><button class="button primary" id="demo">Try the live demo</button><a class="button ghost" href="#/explore">Explore simulations</a></div>
+    </div>
+
+    <div class="workspace" id="workspace">
+      <div class="panel">
+        <div class="panel-head"><div><h2>Plan</h2><p>Edit the cluster snapshot or the proposed objects. The same engine runs in the CLI and the REST API.</p></div><button class="button ghost sm" id="load-demo">Reset demo</button></div>
+        <label class="drop" id="dz" for="file-in"><b>Drop or choose YAML</b><span>multi-document YAML or JSON · files go to the active tab</span></label>
+        <input id="file-in" type="file" accept=".yaml,.yml,.json,text/yaml,application/json" class="sr" />
+        <div class="seg" role="tablist" aria-label="Input"><button class="tab on" data-tab="cluster" role="tab" aria-selected="true">Cluster snapshot</button><button class="tab" data-tab="desired" role="tab" aria-selected="false">Proposed change</button></div>
+        <div class="editor-wrap"><textarea id="cluster-editor" spellcheck="false" aria-label="Cluster snapshot YAML"></textarea><textarea id="desired-editor" class="hidden" spellcheck="false" aria-label="Proposed manifests YAML"></textarea></div>
+        <div class="price-row" aria-label="Optional prices for a cost estimate">
+          <span class="price-title">Prices (optional)</span>
+          <label>Node-hour<input id="price-node" type="number" min="0" step="any" inputmode="decimal" placeholder="0.00"/></label>
+          <label>GiB-hour<input id="price-gib" type="number" min="0" step="any" inputmode="decimal" placeholder="0.00"/></label>
+          <label>Currency<input id="price-cur" type="text" maxlength="16" placeholder="USD"/></label>
         </div>
+        <div class="gaterow"><label>Fail the gate on<select id="gate"><option value="never">never</option><option value="REVIEW">REVIEW and above</option><option value="BLOCK" selected>BLOCK</option></select></label><span class="kbd">Press <kbd>⌘</kbd>/<kbd>Ctrl</kbd> + <kbd>Enter</kbd> to run</span></div>
+        <div class="editor-footer"><span id="object-count">Ready to model</span><button class="button primary run" id="run">Run simulation </button></div>
       </div>
 
-      <div class="hero-visual reveal delay-3" aria-label="Example Kairo deployment verdict">
-        <div class="hero-glow" aria-hidden="true"></div>
-        <div class="product-frame">
-          <div class="product-toolbar">
-            <div class="traffic" aria-hidden="true"><i></i><i></i><i></i></div>
-            <div class="frame-title"><span class="pulse"></span> production-eu-1</div>
-            <span class="frame-status">Live twin</span>
+      <aside class="panel" id="results">
+        <div class="panel-head"><div><h2>Verdict</h2><p>Deterministic. Offline. No cloud API is contacted.</p></div></div>
+        <div class="result-empty" id="result-empty"><div class="empty-glyph">⌁</div><h3>Ready to predict.</h3><p>Run the plan to calculate the blast radius of this change.</p></div>
+        <div class="result-content hidden" id="result-content">
+          <div class="result-top"><div class="score-ring" id="score-ring"><span id="score">0</span><small>/100</small></div><div><span class="label">Kairo verdict</span><h3 id="verdict" class="verdict">—</h3><p id="cluster-name" class="muted">—</p><div id="gv"></div></div></div>
+          <div class="metric-grid">
+            <div><strong id="unsched">0</strong><span>unschedulable pods</span></div>
+            <div><strong id="restarted">0</strong><span>pods restarted</span></div>
+            <div><strong id="services">0</strong><span>services affected</span></div>
+            <div><strong id="pvc">0</strong><span>destructive PVC risks</span></div>
           </div>
-          <div class="product-body">
-            <div class="verdict-panel">
-              <span class="overline">Deployment verdict</span>
-              <strong>BLOCK</strong>
-              <p>Capacity and storage risks make this release unsafe.</p>
-              <div class="hero-score-row">
-                <span>Blast radius</span>
-                <b>82 <small>/ 100</small></b>
-              </div>
-              <div class="hero-progress"><i></i></div>
-            </div>
-            <div class="impact-panel">
-              <span class="overline">Predicted impact</span>
-              <div class="impact-grid">
-                <article><strong>27</strong><span>Pods affected</span><small>7 unschedulable</small></article>
-                <article><strong>14</strong><span>Paths at risk</span><small>Network policy</small></article>
-                <article><strong>1</strong><span>PVC risk</span><small>Shrink detected</small></article>
-                <article><strong>+46</strong><span>GiB memory</span><small>Requested delta</small></article>
-              </div>
-              <div class="finding-preview">
-                <span class="finding-icon">!</span>
-                <div><b>Insufficient cluster capacity</b><small>4 replicas cannot be placed with current requests.</small></div>
-                <span class="chevron">›</span>
-              </div>
-            </div>
-          </div>
+          <div class="delta-row"><div><span>CPU delta</span><b id="cpu-delta">0</b></div><div><span>Memory delta</span><b id="mem-delta">0</b></div><div><span>GPU delta</span><b id="gpu-delta">0</b></div></div>
+          <div class="cost-box hidden" id="cost-box"><span class="label">Estimated monthly cost change</span><b id="cost-amount">—</b><p id="cost-note"></p></div>
+          <div class="actions"><button class="button ghost sm" id="x-json">Download JSON</button><button class="button ghost sm" id="x-md">Copy Markdown</button><button class="button ghost sm" id="x-print">Print / PDF</button></div>
+          <div class="risk-list"><span class="label">Findings</span><div id="risks"></div></div>
+          <div class="recommendations"><span class="label">Recommended next actions</span><ol id="recommendations"></ol></div>
         </div>
-      </div>
-      <a class="scroll-cue" href="#why" aria-label="Scroll to learn more"><span></span></a>
-    </section>
+      </aside>
+    </div>
+  </section>
 
-    <section class="statement section-dark" id="why">
-      <div class="statement-inner reveal-on-scroll">
-        <p class="kicker">A different kind of dry run.</p>
-        <h2>Validation asks, “Can this be applied?”<br/><span>Kairo asks, “What happens if it is?”</span></h2>
+  <!-- Explore -->
+  <section data-view="explore" class="hidden">
+    <div class="page-head"><p class="kicker">More simulations</p><h1>Drain. Consolidate. Upgrade.</h1><p class="lede">The same engine answers more than “is this change safe?”. These views run on the snapshot and proposed change from the Simulate page, through the same REST endpoints as the CLI.</p></div>
+    <div class="panel wide-panel">
+      <div class="explore-tabs" role="tablist" aria-label="Simulation views">
+        <button class="tab on" role="tab" aria-selected="true" data-explore="drain">Node drain</button>
+        <button class="tab" role="tab" aria-selected="false" data-explore="consolidate">Consolidation</button>
+        <button class="tab" role="tab" aria-selected="false" data-explore="disruption">Disruption risk</button>
+        <button class="tab" role="tab" aria-selected="false" data-explore="rightsize">Right-sizing</button>
+        <button class="tab" role="tab" aria-selected="false" data-explore="resilience">Pool loss</button>
+        <button class="tab" role="tab" aria-selected="false" data-explore="rollout">Rollout surge</button>
+        <button class="tab" role="tab" aria-selected="false" data-explore="api">API removal</button>
+        <button class="tab" role="tab" aria-selected="false" data-explore="explain">Change list</button>
       </div>
-      <div class="capability-rail reveal-on-scroll" aria-label="Kairo simulation capabilities">
-        <span>Scheduling</span><span>Capacity</span><span>Storage</span><span>Network policy</span><span>PDB</span><span>GPU</span><span>KubeVirt</span>
-      </div>
-    </section>
-
-    <section class="story-section">
-      <div class="story-heading reveal-on-scroll">
-        <p class="kicker">See the consequence.</p>
-        <h2>One change.<br/>Every dependency.</h2>
-        <p>Kairo turns manifest diffs into operational impact—so the team reviewing a pull request can see what the cluster will feel.</p>
-      </div>
-      <div class="story-grid">
-        <article class="story-card card-large reveal-on-scroll">
-          <div class="card-copy"><span class="card-eyebrow">Scheduling</span><h3>Will every replica actually land?</h3><p>Model CPU, memory and GPU requests against available nodes before a rollout starts.</p></div>
-          <div class="node-viz" aria-hidden="true">
-            <div class="node-row"><span>worker-01</span><i style="--fill:72%"></i><b>72%</b></div>
-            <div class="node-row"><span>worker-02</span><i style="--fill:89%"></i><b>89%</b></div>
-            <div class="node-row blocked"><span>worker-03</span><i style="--fill:100%"></i><b>Full</b></div>
-            <div class="pod-chip danger-chip">4 pods unschedulable</div>
-          </div>
-        </article>
-        <article class="story-card card-dark reveal-on-scroll">
-          <div class="card-copy"><span class="card-eyebrow">Storage</span><h3>Catch destructive changes.</h3><p>Detect unsafe PVC operations before data becomes part of the rollback plan.</p></div>
-          <div class="storage-viz"><div class="disk-ring"><span>500</span><small>GiB</small></div><div class="storage-arrow">→</div><div class="disk-ring danger-ring"><span>350</span><small>GiB</small></div></div>
-        </article>
-        <article class="story-card card-blue reveal-on-scroll">
-          <div class="card-copy"><span class="card-eyebrow">Network</span><h3>Know which paths disappear.</h3><p>Surface policy changes as service impact, not just YAML differences.</p></div>
-          <div class="network-viz" aria-hidden="true">
-            <span class="service-dot a">checkout</span><span class="service-dot b">payments</span><span class="service-dot c">postgres</span>
-            <i class="path p1"></i><i class="path p2 broken"></i>
-            <div class="network-note">14 paths at risk</div>
-          </div>
-        </article>
-      </div>
-    </section>
-
-    <section class="sim-section" id="simulation">
-      <div class="section-heading reveal-on-scroll">
-        <div><p class="kicker">Interactive simulator</p><h2>Try the plan.</h2></div>
-        <p>The demo is real. Edit the cluster snapshot or proposed Kubernetes objects, then run the same simulation engine exposed by the CLI and REST API.</p>
-      </div>
-
-      <div class="workspace reveal-on-scroll">
-        <div class="workbench-topbar">
-          <div><span class="status-dot"></span><strong>Kairo Plan</strong><span class="cluster-pill">production-eu-1</span></div>
-          <button class="load-demo" id="load-demo">Reset demo</button>
+      <div class="explore-body">
+        <div class="explore-pane" data-pane="drain">
+          <p class="explore-help">Cordon and drain nodes together, as in one upgrade wave. PodDisruptionBudgets, requests, selectors, taints and cordons decide whether evicted pods can land elsewhere.</p>
+          <label class="field">Nodes to drain (comma-separated)<input id="drain-nodes" type="text" spellcheck="false" autocomplete="off" placeholder="worker-a"/></label>
+          <p class="explore-help small" id="node-hint"></p>
         </div>
-        <div class="workbench-grid">
-          <div class="editor-shell">
-            <div class="editor-tabs"><button class="tab active" data-tab="cluster">Cluster snapshot</button><button class="tab" data-tab="desired">Proposed change</button></div>
-            <div class="editor-wrap"><textarea id="cluster-editor" spellcheck="false" aria-label="Cluster snapshot YAML"></textarea><textarea id="desired-editor" class="hidden" spellcheck="false" aria-label="Desired manifest YAML"></textarea></div>
-            <div class="editor-footer"><span id="object-count">Ready to model</span><button class="button primary run" id="run">Run simulation <span>⌘↵</span></button></div>
-            <div class="price-row" aria-label="Optional prices for a cost estimate">
-              <span class="price-title">Prices (optional)</span>
-              <label>Node-hour<input id="price-node" type="number" min="0" step="any" inputmode="decimal" placeholder="0.00"/></label>
-              <label>GiB-hour<input id="price-gib" type="number" min="0" step="any" inputmode="decimal" placeholder="0.00"/></label>
-              <label>Currency<input id="price-cur" type="text" maxlength="16" placeholder="USD"/></label>
-              <small>Your own prices; Kairo makes no cloud API calls. Output is an estimate, not a quote.</small>
-            </div>
-          </div>
-
-          <aside class="result-shell" id="results">
-            <div class="result-empty" id="result-empty"><div class="empty-glyph">⌁</div><h3>Ready to predict.</h3><p>Run the plan to calculate the blast radius of this change.</p></div>
-            <div class="result-content hidden" id="result-content">
-              <div class="result-top"><div><span class="label">Kairo verdict</span><h3 id="verdict">—</h3><p id="cluster-name">—</p></div><div class="score-ring" id="score-ring"><span id="score">0</span><small>/100</small></div></div>
-              <div class="metric-grid">
-                <div><span>Unschedulable</span><strong id="unsched">0</strong><small>pods</small></div>
-                <div><span>Restarted</span><strong id="restarted">0</strong><small>pods</small></div>
-                <div><span>Services</span><strong id="services">0</strong><small>affected</small></div>
-                <div><span>PVC risk</span><strong id="pvc">0</strong><small>destructive</small></div>
-              </div>
-              <div class="delta-row"><div><span>CPU delta</span><b id="cpu-delta">0</b></div><div><span>Memory delta</span><b id="mem-delta">0</b></div><div><span>GPU delta</span><b id="gpu-delta">0</b></div></div>
-              <div class="cost-box hidden" id="cost-box"><span class="label">Estimated monthly cost change</span><b id="cost-amount">—</b><p id="cost-note"></p></div>
-              <div class="risk-list"><span class="label">Findings</span><div id="risks"></div></div>
-              <div class="recommendations"><span class="label">Recommended next actions</span><ol id="recommendations"></ol></div>
-            </div>
-          </aside>
+        <div class="explore-pane hidden" data-pane="consolidate"><p class="explore-help">Which nodes could be emptied by repacking the existing pods onto fewer nodes, using the drain placement rules. Optional prices (set on the Simulate page) add a monthly estimate.</p></div>
+        <div class="explore-pane hidden" data-pane="disruption"><p class="explore-help">How disruptive removing each node would be: PodDisruptionBudgets, single-replica workloads, local state, placement constraints and declared probe startup time, each with its points and inputs. Missing inputs are listed, never defaulted.</p></div>
+        <div class="explore-pane hidden" data-pane="rightsize">
+          <p class="explore-help">Paste usage samples you exported from your metrics system. Kairo sizes requests at a percentile plus an explicit margin and shows nodes and cost under today’s, optimistic, expected and conservative requests. Advisory only; nothing is changed.</p>
+          <label class="field">Usage samples (JSON)<textarea id="usage-input" spellcheck="false" rows="6" placeholder='{"series":[{"namespace":"default","workload":"web","container":"web","cpuCores":[0.12,0.2,...],"memoryBytes":[268435456,...]}]}'></textarea></label>
+          <div class="two"><label class="field">CPU margin<input id="rs-cpu-margin" type="text" inputmode="decimal" value="0.15"/></label><label class="field">Memory margin<input id="rs-mem-margin" type="text" inputmode="decimal" value="0.20"/></label></div>
         </div>
+        <div class="explore-pane hidden" data-pane="resilience"><p class="explore-help">Group nodes by capacity type, instance type and zone labels, then lose each spot pool and each zone at once. PodDisruptionBudgets do not apply to a cloud reclaim. Nodes without labels are listed as unknown, never guessed.</p></div>
+        <div class="explore-pane hidden" data-pane="rollout"><p class="explore-help">Rolling updates surge extra pods. A change that fits at steady state can still stall or run degraded when the surge does not fit. Uses the proposed change from the Simulate page.</p></div>
+        <div class="explore-pane hidden" data-pane="api"><p class="explore-help">Check the proposed manifests against the API versions the target Kubernetes release still serves.</p><label class="field">Target Kubernetes version<select id="api-target"></select></label></div>
+        <div class="explore-pane hidden" data-pane="explain"><p class="explore-help">What changes per object: replicas, images, requests and limits, as the CLI’s <code>plan -explain</code> prints.</p></div>
+        <div class="explore-actions"><button class="button primary run" id="explore-run">Run <span>simulation</span></button><span class="explore-status" id="explore-status" role="status"></span></div>
+        <div class="explore-result" id="explore-result" aria-live="polite"></div>
       </div>
-    </section>
+    </div>
+  </section>
 
-    <section class="explore-section" id="explore">
-      <div class="section-heading reveal-on-scroll">
-        <div><p class="kicker">More simulations</p><h2>Drain. Consolidate.<br/>Upgrade.</h2></div>
-        <p>The same engine answers more than “is this change safe?”. These views run on the cluster snapshot and proposed change in the simulator above, through the same REST endpoints as the CLI.</p>
-      </div>
-      <div class="workspace reveal-on-scroll">
-        <div class="workbench-topbar">
-          <div class="explore-tabs" role="tablist" aria-label="Simulation views">
-            <button class="tab active" role="tab" aria-selected="true" data-explore="drain">Node drain</button>
-            <button class="tab" role="tab" aria-selected="false" data-explore="consolidate">Consolidation</button>
-            <button class="tab" role="tab" aria-selected="false" data-explore="disruption">Disruption risk</button>
-            <button class="tab" role="tab" aria-selected="false" data-explore="rightsize">Right-sizing</button>
-            <button class="tab" role="tab" aria-selected="false" data-explore="resilience">Pool loss</button>
-            <button class="tab" role="tab" aria-selected="false" data-explore="rollout">Rollout surge</button>
-            <button class="tab" role="tab" aria-selected="false" data-explore="api">API removal</button>
-            <button class="tab" role="tab" aria-selected="false" data-explore="explain">Change list</button>
-          </div>
-        </div>
-        <div class="explore-body">
-          <div class="explore-pane" data-pane="drain">
-            <p class="explore-help">Cordon and drain nodes together, as in one upgrade wave. PodDisruptionBudgets, requests, selectors, taints and cordons decide whether evicted pods can land elsewhere.</p>
-            <label class="field">Nodes to drain (comma-separated)<input id="drain-nodes" type="text" spellcheck="false" autocomplete="off" placeholder="worker-a"/></label>
-            <p class="explore-help small" id="node-hint"></p>
-          </div>
-          <div class="explore-pane hidden" data-pane="consolidate">
-            <p class="explore-help">Which nodes could be emptied by repacking the existing pods onto fewer nodes, using the drain placement rules. Optional prices (set under the editors above) add a monthly estimate.</p>
-          </div>
-          <div class="explore-pane hidden" data-pane="disruption">
-            <p class="explore-help">How disruptive removing each node would be: PodDisruptionBudgets, single-replica workloads, local state, placement constraints and declared probe startup time, each with its points and inputs. Missing inputs are listed, never defaulted.</p>
-          </div>
-          <div class="explore-pane hidden" data-pane="rightsize">
-            <p class="explore-help">Paste usage samples you exported from your metrics system. Kairo sizes requests at a percentile plus an explicit margin and shows nodes and cost under today’s, optimistic, expected and conservative requests. Advisory only; nothing is changed.</p>
-            <label class="field">Usage samples (JSON)<textarea id="usage-input" spellcheck="false" rows="6" placeholder='{"series":[{"namespace":"default","workload":"web","container":"web","cpuCores":[0.12,0.2,...],"memoryBytes":[268435456,...]}]}'></textarea></label>
-            <label class="field">CPU margin<input id="rs-cpu-margin" type="text" inputmode="decimal" value="0.15"/></label>
-            <label class="field">Memory margin<input id="rs-mem-margin" type="text" inputmode="decimal" value="0.20"/></label>
-          </div>
-          <div class="explore-pane hidden" data-pane="resilience">
-            <p class="explore-help">Group nodes by capacity type, instance type and zone labels, then lose each spot pool and each zone at once. PodDisruptionBudgets do not apply to a cloud reclaim. Nodes without labels are listed as unknown, never guessed.</p>
-          </div>
-          <div class="explore-pane hidden" data-pane="rollout">
-            <p class="explore-help">Rolling updates surge extra pods. A change that fits at steady state can still stall or run degraded when the surge does not fit. Uses the proposed change above.</p>
-          </div>
-          <div class="explore-pane hidden" data-pane="api">
-            <p class="explore-help">Check the proposed manifests against the API versions the target Kubernetes release still serves.</p>
-            <label class="field">Target Kubernetes version<select id="api-target"></select></label>
-          </div>
-          <div class="explore-pane hidden" data-pane="explain">
-            <p class="explore-help">What changes per object: replicas, images, requests and limits, as the CLI’s <code>plan -explain</code> prints.</p>
-          </div>
-          <div class="explore-actions"><button class="button primary run" id="explore-run">Run <span>simulation</span></button><span class="explore-status" id="explore-status" role="status"></span></div>
-          <div class="explore-result" id="explore-result" aria-live="polite"></div>
-        </div>
-      </div>
-    </section>
-
-    <section class="architecture" id="architecture">
-      <div class="section-heading light reveal-on-scroll"><div><p class="kicker">One engine. Every gate.</p><h2>From pull request<br/>to production.</h2></div><p>The same deterministic engine powers the web experience, CLI and API. Put Kairo anywhere a deployment decision happens.</p></div>
-      <div class="architecture-stage reveal-on-scroll">
-        <div class="arch-source">
-          <span>01</span><b>Proposed change</b><small>Helm · YAML · GitOps · CI</small>
-        </div>
-        <div class="arch-line"><i></i></div>
-        <div class="arch-core"><span class="core-ring"></span><strong>K</strong><b>Kairo twin</b><small>Model · Simulate · Score</small></div>
-        <div class="arch-line"><i></i></div>
-        <div class="arch-source">
-          <span>03</span><b>Deployment verdict</b><small>Safe · Review · Block</small>
-        </div>
-      </div>
-      <div class="terminal-card reveal-on-scroll"><div class="terminal-top"><div class="traffic"><i></i><i></i><i></i></div><span>Terminal — kairo plan</span><i class="terminal-live"></i></div><pre><code><span>$</span> kairo plan -cluster snapshot.yaml -f release.yaml
-
-KAIRO · production-eu-1
-Verdict: <b>BLOCK</b>   Risk: HIGH   Blast radius: 88/100
-Pods: 8 restarted · 0 created · 6 unschedulable
-Services affected: 1 · Network-policy changes: 1 · PVC risks: 1
-
-<span class="muted">- Add node capacity or reduce workload requests before deployment.
-- Do not shrink PVCs in place.</span></code></pre></div>
-    </section>
-
-    <section class="closing">
-      <div class="closing-inner reveal-on-scroll">
-        <p class="kicker">Zyvor Production Licence</p>
-        <h2>Production should not be<br/><span>your test environment.</span></h2>
-        <div class="hero-actions"><a class="button primary" href="#simulation">Run the demo</a><a class="text-link" href="https://github.com/zyvorai/kairo" rel="noreferrer">View on GitHub <span aria-hidden="true">›</span></a></div>
-      </div>
-    </section>
-  </main>
-
-  <footer>
-    <a class="brand" href="https://zyvor.dev" target="_blank" rel="noopener" aria-label="Zyvor home">
-      <svg class="brand-mark" width="18" height="18" viewBox="0 0 18 18" aria-hidden="true">
-        <path d="M2 2h14L6.6 16H16" fill="none" stroke="#ff5a15" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
-      </svg>
-      <span class="brand-word"><span class="brand-zyvor">zyvor</span> Kairo</span>
-    </a>
-    <p>Zyvor Production Licence · Kubernetes change intelligence</p>
-    <p>Part of the Zyvor open infrastructure ecosystem.</p>
-  </footer>
-  <script src="/app.js" defer></script>
+  <!-- About -->
+  <section data-view="about" class="hidden">
+    <div class="page-head"><p class="kicker">About</p><h1>One engine. Every gate.</h1><p class="lede">Kairo is a single static binary: the CLI for CI, the REST API for your tools, and this console. It never contacts a cluster or a cloud.</p></div>
+    <div class="cards">
+      <div class="card"><svg class="ico" aria-hidden="true"><use href="#kr-mark"/></svg><h3>Plan</h3><p>Blast-radius score, SAFE / REVIEW / BLOCK, capacity, restarts, PVC and NetworkPolicy risks. <code>kairo plan</code> exits 3 on BLOCK.</p></div>
+      <div class="card"><h3>Drain and consolidate</h3><p>Which pods can move, what PodDisruptionBudgets block, which nodes could go and what that frees.</p></div>
+      <div class="card"><h3>Right-size</h3><p>Requests from your own usage samples with an explicit margin, with nodes and cost under each scenario.</p></div>
+      <div class="card"><h3>Resilience</h3><p>Lose a spot pool or a zone and see what no longer fits, plus instance-type and zone concentration.</p></div>
+    </div>
+    <p class="about-links"><span id="ver"></span> · <a href="https://github.com/zyvorai/kairo" target="_blank" rel="noopener">GitHub</a> · <a href="/api/v1/version" target="_blank" rel="noopener">/api/v1/version</a></p>
+  </section>
+  <footer class="foot">Kairo · Zyvor Production Licence v2.0 · deterministic simulation, offline</footer>
+</div>
+<div class="toast hidden" id="toast" role="status" aria-live="polite"></div>
+<script src="/app.js"></script>
 </body>
 </html>

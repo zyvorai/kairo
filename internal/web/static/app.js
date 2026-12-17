@@ -2,6 +2,122 @@
 // SPDX-License-Identifier: LicenseRef-Zyvor-Production-2.0
 
 const $ = (id) => document.getElementById(id);
+let lastResult = null, view = 'simulate', authRequired = false;
+
+/* ---- sign-in: the token lives in this tab only and goes out as a bearer header ---- */
+const TK = 'kairo-token';
+const token = () => { try { return sessionStorage.getItem(TK) || ''; } catch (e) { return ''; } };
+async function api(path, opts = {}) {
+  const headers = Object.assign({}, opts.headers || {});
+  const t = token(); if (t) headers.Authorization = 'Bearer ' + t;
+  const r = await fetch(path, Object.assign({}, opts, {headers}));
+  if (r.status === 401) { showLogin('Your token was not accepted. Sign in again.'); throw new Error('Signed out'); }
+  return r;
+}
+function showLogin(msg) {
+  try { sessionStorage.removeItem(TK); } catch (e) {}
+  $('app').classList.add('hidden'); $('login').classList.remove('hidden');
+  $('lerr').textContent = msg || ''; $('tok').value = ''; $('tok').focus();
+}
+function enterApp() {
+  $('login').classList.add('hidden'); $('app').classList.remove('hidden');
+  $('signout').classList.toggle('hidden', !authRequired);
+  route(); startApp();
+  api('/api/v1/version').then(r => r.json()).then(v => { $('ver').textContent = 'Kairo ' + v.version; }).catch(() => {});
+}
+async function checkToken(t) {
+  const r = await fetch('/api/v1/auth/check', {method: 'POST', headers: t ? {Authorization: 'Bearer ' + t} : {}});
+  return r.status === 204;
+}
+async function boot() {
+  try {
+    const r = await fetch('/api/v1/auth/status');
+    authRequired = r.ok && !!(await r.json()).auth_required;
+  } catch (e) { authRequired = false; }
+  if (!authRequired) return enterApp();
+  if (token() && await checkToken(token())) return enterApp();
+  showLogin('');
+}
+$('lf').addEventListener('submit', async e => {
+  e.preventDefault();
+  const t = $('tok').value.trim(); if (!t) { $('lerr').textContent = 'Enter the API token.'; return; }
+  const b = $('lgo'); b.disabled = true; b.textContent = 'Checking…';
+  try {
+    if (await checkToken(t)) { try { sessionStorage.setItem(TK, t); } catch (x) {} enterApp(); }
+    else $('lerr').textContent = 'That token was not accepted.';
+  } catch (x) { $('lerr').textContent = 'Could not reach the server.'; }
+  finally { b.disabled = false; b.textContent = 'Continue'; }
+});
+$('eye').addEventListener('click', () => { const t = $('tok'); t.type = t.type === 'password' ? 'text' : 'password'; });
+$('signout').addEventListener('click', () => showLogin(''));
+
+/* ---- clipboard (the plain-http fallback matters: navigator.clipboard needs a secure context) ---- */
+const toast = (m) => { const t = $('toast'); t.textContent = m; t.classList.remove('hidden'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.add('hidden'), 1800); };
+async function copyText(t, msg) {
+  try {
+    if (navigator.clipboard && window.isSecureContext) await navigator.clipboard.writeText(t);
+    else { const a = document.createElement('textarea'); a.value = t; a.style.cssText = 'position:fixed;opacity:0'; document.body.appendChild(a); a.select(); document.execCommand('copy'); a.parentNode.removeChild(a); }
+    if (msg) toast(msg); return true;
+  } catch (e) { toast('Could not copy'); return false; }
+}
+document.querySelectorAll('.copy').forEach(b => b.addEventListener('click', async () => {
+  const ok = await copyText($(b.dataset.copy).textContent);
+  b.textContent = ok ? 'Copied' : 'Select + copy'; setTimeout(() => b.textContent = 'Copy', 1600);
+}));
+
+/* ---- theme and routing ---- */
+$('theme').addEventListener('click', () => {
+  const next = document.documentElement.dataset.theme === 'light' ? 'dark' : 'light';
+  document.documentElement.dataset.theme = next; try { localStorage.setItem('kairo-theme', next); } catch (e) {}
+});
+function route() {
+  const r = (location.hash.replace(/^#\/?/, '') || 'simulate').split('/')[0];
+  view = ['simulate', 'explore', 'about'].includes(r) ? r : 'simulate';
+  document.querySelectorAll('[data-view]').forEach(p => p.classList.toggle('hidden', p.dataset.view !== view));
+  document.querySelectorAll('[data-r]').forEach(a => a.classList.toggle('on', a.dataset.r === view));
+  window.scrollTo(0, 0);
+}
+window.addEventListener('hashchange', route);
+
+/* ---- upload YAML into the active tab ---- */
+const activeEditor = () => document.querySelector('[data-tab].on').dataset.tab === 'cluster' ? $('cluster-editor') : $('desired-editor');
+async function takeFile(f) {
+  if (!f) return;
+  if (f.size > 4 << 20) { toast('That file is over the 4 MiB request limit'); return; }
+  activeEditor().value = await f.text(); syncNodeHint();
+  $('object-count').textContent = `Loaded ${f.name}`;
+}
+$('file-in').addEventListener('change', async e => { await takeFile(e.target.files[0]); e.target.value = ''; });
+['dragenter', 'dragover'].forEach(ev => $('dz').addEventListener(ev, e => { e.preventDefault(); $('dz').classList.add('over'); }));
+['dragleave', 'drop'].forEach(ev => $('dz').addEventListener(ev, e => { e.preventDefault(); $('dz').classList.remove('over'); }));
+$('dz').addEventListener('drop', e => takeFile(e.dataTransfer.files[0]));
+$('demo').addEventListener('click', async () => { $('workspace').scrollIntoView({behavior: 'smooth'}); await loadDemo().catch(() => {}); runSimulation(); });
+
+/* ---- gate verdict and exports ---- */
+const rank = {SAFE: 0, REVIEW: 1, BLOCK: 2};
+function drawGate() {
+  const g = $('gv'); if (!g || !lastResult) return;
+  const t = $('gate').value;
+  if (t === 'never') { g.innerHTML = '<span class="gv off">Gate off</span>'; return; }
+  const fail = (rank[lastResult.verdict] ?? 0) >= rank[t];
+  g.innerHTML = fail ? `<span class="gv fail">Gate FAILED · ${esc(lastResult.verdict)} (fails on ${esc(t)})</span>` : `<span class="gv pass">Gate passed · below ${esc(t)}</span>`;
+}
+$('gate').addEventListener('change', drawGate);
+function markdown(r) {
+  const cell = x => String(x).split('|').join('\\|');
+  const rows = r.risks.map(x => `| ${cell(x.severity)} | ${cell(x.code || '')} | ${cell(`${x.resource.kind}/${x.resource.namespace}/${x.resource.name}`)} | ${cell(x.title)} |`);
+  return `## Kairo: ${r.verdict} (blast radius ${r.blastRadius}/100)\n\n${r.clusterName} · ${r.riskLevel} risk · ${r.objectsAnalyzed} objects · ${r.changedObjects} changed · ${r.createdObjects} created\n\n` +
+    `Unschedulable pods: ${r.unschedulablePods} · pods restarted: ${r.podsRestarted} · services affected: ${r.servicesAffected} · destructive PVC risks: ${r.pvcDestructiveRisks}\n\n` +
+    (rows.length ? `| Severity | Code | Resource | Finding |\n|---|---|---|---|\n${rows.join('\n')}\n` : 'No findings.\n');
+}
+$('x-md').addEventListener('click', () => lastResult && copyText(markdown(lastResult), 'Markdown copied'));
+$('x-json').addEventListener('click', () => {
+  if (!lastResult) return;
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(lastResult, null, 2)], {type: 'application/json'}));
+  a.download = 'kairo-simulation.json'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+});
+$('x-print').addEventListener('click', () => window.print());
+
 let demo = {clusterYaml:'', desiredYaml:''};
 
 function humanBytes(n) {
@@ -15,7 +131,7 @@ function humanBytes(n) {
 function signed(v, suffix='') { return `${v > 0 ? '+' : ''}${v}${suffix}`; }
 
 async function loadDemo() {
-  const response = await fetch('/api/v1/examples');
+  const response = await api('/api/v1/examples');
   if (!response.ok) throw new Error('Demo examples are unavailable. Run the binary from the repository root or provide your own YAML.');
   demo = await response.json();
   $('cluster-editor').value = demo.clusterYaml;
@@ -35,11 +151,12 @@ function showResult(r) {
   $('result-empty').classList.add('hidden');
   $('result-content').classList.remove('hidden');
   $('verdict').textContent = r.verdict;
-  $('verdict').style.color = r.verdict === 'BLOCK' ? '#d70015' : r.verdict === 'REVIEW' ? '#b25000' : '#15803d';
+  $('verdict').className = 'verdict ' + r.verdict;
   $('cluster-name').textContent = `${r.clusterName} · ${r.riskLevel} risk`;
   $('score').textContent = r.blastRadius;
   const ring = $('score-ring'); ring.style.setProperty('--score', r.blastRadius);
-  ring.style.background = `conic-gradient(${r.blastRadius >= 60 ? '#ff453a' : r.blastRadius >= 30 ? '#ff9f0a' : '#30d158'} ${r.blastRadius}%, #eee 0)`;
+  ring.style.background = `conic-gradient(${r.blastRadius >= 60 ? 'var(--red)' : r.blastRadius >= 30 ? 'var(--amber)' : 'var(--green)'} ${r.blastRadius}%, var(--track) 0)`;
+  lastResult = r; drawGate();
   $('unsched').textContent = r.unschedulablePods;
   $('restarted').textContent = r.podsRestarted;
   $('services').textContent = r.servicesAffected;
@@ -57,7 +174,7 @@ function escapeHTML(s='') { return s.replace(/[&<>'"]/g, c => ({'&':'&amp;','<':
 async function runSimulation() {
   setBusy(true);
   try {
-    const response = await fetch('/api/v1/simulate', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({clusterYaml:$('cluster-editor').value, desiredYaml:$('desired-editor').value, prices:prices()})});
+    const response = await api('/api/v1/simulate', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({clusterYaml:$('cluster-editor').value, desiredYaml:$('desired-editor').value, prices:prices()})});
     const data = await response.json();
     if (!response.ok) throw new Error(data.error || 'Simulation failed');
     showResult(data);
@@ -67,14 +184,14 @@ async function runSimulation() {
   } finally { setBusy(false); }
 }
 
-document.querySelectorAll('.tab').forEach(btn => btn.addEventListener('click', () => {
-  document.querySelectorAll('.tab').forEach(x => x.classList.remove('active')); btn.classList.add('active');
+document.querySelectorAll('[data-tab]').forEach(btn => btn.addEventListener('click', () => {
+  document.querySelectorAll('[data-tab]').forEach(x => { x.classList.remove('on'); x.setAttribute('aria-selected', 'false'); }); btn.classList.add('on'); btn.setAttribute('aria-selected', 'true');
   const cluster = btn.dataset.tab === 'cluster'; $('cluster-editor').classList.toggle('hidden', !cluster); $('desired-editor').classList.toggle('hidden', cluster);
 }));
 $('load-demo').addEventListener('click', async () => { await loadDemo(); $('result-empty').classList.remove('hidden'); $('result-content').classList.add('hidden'); });
 $('run').addEventListener('click', runSimulation);
-document.addEventListener('keydown', e => { if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') runSimulation(); });
-loadDemo().then(runSimulation).catch(e => { $('object-count').textContent = e.message; });
+document.addEventListener('keydown', e => { if ((e.metaKey || e.ctrlKey) && e.key === 'Enter' && !$('app').classList.contains('hidden')) { e.preventDefault(); if (view === 'explore') runExplore(); else runSimulation(); } });
+function startApp() { loadDemo().then(runSimulation).catch(e => { if (e.message !== 'Signed out') $('object-count').textContent = e.message; }); }
 
 // ---- Explore views: drain, consolidation, rollout surge, API removal, change list ----
 // Everything interpolated into HTML goes through esc(); numbers are coerced with num().
@@ -83,7 +200,7 @@ const num = (v) => { const n = Number(v); return Number.isFinite(n) ? n : 0; };
 const joinEsc = (a, sep = ', ') => (a || []).map(esc).join(sep);
 const pct = (v) => `${Math.round(num(v) * 100)}%`;
 function bytes(n) { return humanBytes(num(n)).replace(/^\+/, ''); }
-const verdictColor = (v) => v === 'BLOCK' ? '#d70015' : v === 'REVIEW' ? '#b25000' : '#15803d';
+const verdictColor = (v) => v === 'BLOCK' ? 'var(--red)' : v === 'REVIEW' ? 'var(--amber)' : 'var(--green)';
 
 function prices() {
   const node = parseFloat($('price-node').value), gib = parseFloat($('price-gib').value);
@@ -239,7 +356,7 @@ async function runExplore() {
   if (problem) { out.innerHTML = `<p class="x-note">${esc(problem)}</p>`; return; }
   button.disabled = true; status.textContent = 'Simulating…';
   try {
-    const response = await fetch(view.path, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(view.body())});
+    const response = await api(view.path, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(view.body())});
     const data = await response.json();
     if (!response.ok) throw new Error(data.error || 'Simulation failed');
     out.innerHTML = view.render(data);
@@ -251,7 +368,7 @@ async function runExplore() {
 }
 function selectExplore(name) {
   exploreView = name;
-  document.querySelectorAll('[data-explore]').forEach(b => { const on = b.dataset.explore === name; b.classList.toggle('active', on); b.setAttribute('aria-selected', on ? 'true' : 'false'); });
+  document.querySelectorAll('[data-explore]').forEach(b => { const on = b.dataset.explore === name; b.classList.toggle('on', on); b.setAttribute('aria-selected', on ? 'true' : 'false'); });
   document.querySelectorAll('[data-pane]').forEach(p => p.classList.toggle('hidden', p.dataset.pane !== name));
   $('explore-result').innerHTML = '';
 }
@@ -263,19 +380,8 @@ function selectExplore(name) {
   $('cluster-editor').addEventListener('change', syncNodeHint);
 })();
 
-// Product-page motion: subtle, progressive, and disabled by reduced-motion preferences.
-const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const navShell = document.getElementById('nav-shell');
-function syncNav() { if (navShell) navShell.classList.toggle('scrolled', window.scrollY > 8); }
+function syncNav() { navShell.classList.toggle('scrolled', window.scrollY > 8); }
 syncNav();
-window.addEventListener('scroll', syncNav, {passive:true});
-if (!reduceMotion && 'IntersectionObserver' in window) {
-  const observer = new IntersectionObserver((entries) => {
-    entries.forEach((entry) => {
-      if (entry.isIntersecting) { entry.target.classList.add('in-view'); observer.unobserve(entry.target); }
-    });
-  }, {threshold:0.12, rootMargin:'0px 0px -50px'});
-  document.querySelectorAll('.reveal-on-scroll').forEach((el) => observer.observe(el));
-} else {
-  document.querySelectorAll('.reveal-on-scroll').forEach((el) => el.classList.add('in-view'));
-}
+window.addEventListener('scroll', syncNav, {passive: true});
+boot();

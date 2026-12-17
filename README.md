@@ -1,6 +1,12 @@
 <div align="center">
 
+<img src="internal/web/static/kairo-mark.svg" width="88" alt="Kairo">
+
 # Kairo
+
+**Know the blast radius. Before you deploy.**
+
+Compare a cluster snapshot with a proposed change. Kairo simulates placement, drains, rollouts and cost, then returns **SAFE**, **REVIEW** or **BLOCK**. Deterministic, offline, one Go binary.
 
 [![CI](https://github.com/zyvorai/kairo/actions/workflows/ci.yml/badge.svg)](https://github.com/zyvorai/kairo/actions/workflows/ci.yml)
 [![License: Zyvor Production 2.0](https://img.shields.io/badge/License-Zyvor_Production_2.0-1d1d1f.svg)](LICENSE)
@@ -8,19 +14,38 @@
 
 [![Book a demo](https://img.shields.io/badge/Book_a_demo-0071e3?style=for-the-badge)](https://zyvor.dev/schedule?utm_source=github&utm_medium=kairo&utm_campaign=readme_hero)
 [![30-day PoC](https://img.shields.io/badge/30--day_PoC-000000?style=for-the-badge)](https://zyvor.dev/poc?utm_source=github&utm_medium=kairo&utm_campaign=readme_hero)
-[![Quickstart](https://img.shields.io/badge/Quickstart_one_Go_binary-7d7aff?style=for-the-badge)](#quickstart)
+[![Quickstart](https://img.shields.io/badge/Quickstart-7d7aff?style=for-the-badge)](#quickstart)
 
-![Kairo — Kubernetes change intelligence](docs/social/kairo-hero-dark.jpg)
-
-### Know the blast radius before you deploy.
-
-**Kubernetes change intelligence.** Kairo compares a cluster snapshot with proposed manifests, runs deterministic capacity simulation, identifies high-risk object changes, and produces a machine-readable SAFE, REVIEW or BLOCK verdict. One dependency-light Go binary serves the CLI, REST API, and embedded web dashboard.
-
-**SAFE · REVIEW · BLOCK** · **Deterministic capacity simulation** · **0 Go dependencies** · **1 binary: CLI, API, web** · **Zyvor Production Licence v2.0**
-
-📖 **[Architecture notes](docs/ARCHITECTURE.md)** — parser, simulation engine, and security model.
+![Kairo: Kubernetes change intelligence](docs/social/kairo-hero-dark.jpg)
 
 </div>
+
+## Run it in one command.
+
+```bash
+go run ./cmd/kairo serve        # open http://localhost:8080
+```
+
+Or put it on a server, with sign-in, as a systemd service:
+
+```bash
+./scripts/deploy-remote.sh my-host my-user
+```
+
+The first deploy generates an API token on the host and prints the one line that reads it. Redeploys keep it.
+
+## See the whole change.
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: light)" srcset="docs/ux/console-light.jpg">
+    <img src="docs/ux/console-dark.jpg" alt="The Kairo console: a BLOCK verdict with the findings behind it" width="860">
+  </picture>
+</p>
+
+Dark by default, with a light mode. Drop in a snapshot and a proposal and the verdict, the score and every finding appear in one place. Download the JSON, copy a Markdown summary for the pull request, or print it. The gate on the page mirrors the CLI: `kairo plan` exits `3` on BLOCK.
+
+<p align="center"><img src="docs/ux/console-explore.jpg" alt="Explore views: node drain, consolidation, disruption risk, right-sizing, pool loss" width="860"></p>
 
 [Client overview (PDF)](docs/Kairo-Client-Overview.pdf)
 
@@ -253,7 +278,19 @@ Request shape:
 
 ### Web console
 
-Beyond the plan simulator, the embedded console (`kairo serve`) has views for node drain, consolidation, disruption risk, right-sizing, pool loss, rollout surge, API removal (with a target-version selector) and the `plan -explain` change list, plus optional price inputs. They call the same REST endpoints on the snapshot and proposal in the editors.
+The embedded console (`kairo serve`) has a **Simulate** page for the plan verdict and an **Explore** page for node drain, consolidation, disruption risk, right-sizing, pool loss, rollout surge, API removal (with a target-version selector) and the `plan -explain` change list, plus optional price inputs. Everything calls the same REST endpoints the CLI uses. Upload or drop a YAML file onto the active editor, press Ctrl/Cmd+Enter to run, and export the result as JSON or Markdown.
+
+### Sign in
+
+Set `KAIRO_API_TOKEN` and every `/api/*` request needs `Authorization: Bearer <token>`. The console shows a sign-in screen that explains where to find the token. The console itself, `/healthz`, `/readyz`, `/api/v1/version` and `/api/v1/auth/status` stay open so probes and load balancers keep working. Without the variable the API is open, which is the right default on localhost and nowhere else.
+
+```bash
+export KAIRO_API_TOKEN="$(head -c 24 /dev/urandom | od -An -tx1 | tr -d ' \n')"
+kairo serve
+curl -H "Authorization: Bearer $KAIRO_API_TOKEN" localhost:8080/api/v1/examples
+```
+
+The token stays in the browser tab (`sessionStorage`) and is sent only to the instance you signed in to. Kairo speaks plain HTTP; put TLS in front of it before exposing it beyond a trusted network.
 
 ## Get a real cluster snapshot
 
@@ -265,6 +302,22 @@ kubectl get nodes,pods,deployments,statefulsets,daemonsets,services,pvc,pdb,reso
 
 `kubectl get ... -o yaml` returns a `List`; the current dependency-light reader focuses on individual objects or JSON arrays. A production collector should normalize Lists into objects before the simulation engine.
 
+## Kubernetes
+
+```bash
+helm install kairo charts/kairo --namespace kairo --create-namespace
+```
+
+The chart generates an API token once, keeps it across upgrades and uninstalls (`helm.sh/resource-policy: keep`), and prints the commands to open the console and read the token:
+
+```bash
+kubectl -n kairo get secret kairo-auth -o jsonpath='{.data.token}' | base64 -d; echo
+```
+
+If a Setura GatewayClass exists in the cluster (`gateway.className`, default `setura`), the chart also creates a Gateway and HTTPRoute (`gateway.enabled: auto`). Set `gateway.hostnames` to route by name and `gateway.tls.enabled` with a certificate Secret for HTTPS, or use `ingress.enabled` instead. Otherwise reach it with `kubectl port-forward svc/kairo 8080:80`. Bring your own token with `auth.existingSecret`, or turn sign-in off with `auth.enabled=false` for a private instance.
+
+Kairo never calls the Kubernetes API, so the pod runs with no service account token, a read-only root filesystem and all capabilities dropped. The image is built from the `Dockerfile` in this repo (`ghcr.io/zyvorai/kairo` is the default repository; set `image.repository` and `image.tag` for your own registry).
+
 ## Docker
 
 ```bash
@@ -274,24 +327,31 @@ docker run --rm -p 8080:8080 kairo:dev
 
 ## Remote deploy
 
-Cross-compiles locally and installs Kairo as a systemd service over SSH (same pattern as Chimera/Scout):
+`scripts/deploy-remote.sh` cross-compiles locally, installs Kairo as a systemd service over SSH, opens the port, runs a smoke test and tells you how to read the token.
 
 ```bash
-# Explicit port (CLI flag)
-./scripts/deploy-remote.sh 212.8.248.187 sus --port 19615
+./scripts/deploy-remote.sh 212.8.248.187 sus --port 19615   # explicit port
+./scripts/deploy-remote.sh 212.8.248.187 sus                # reuse .deploy-last, else a random port 18000-28999
+./scripts/deploy-remote.sh host user --binary ./bin/kairo   # install a prebuilt linux binary, no Go needed
+```
 
-# Or via env
-KAIRO_PORT=19615 ./scripts/deploy-remote.sh 212.8.248.187 sus
+| Flag | Effect |
+|---|---|
+| `--port N` | Listen port (also `KAIRO_PORT`) |
+| `--binary F` | Install this prebuilt linux binary instead of building |
+| `--no-auth` | Do not generate a token; the console and API are open to anyone who can reach the port |
+| `--print-token` | Print the token at the end instead of only the command that reads it |
+| `--skip-smoke` | Skip `scripts/smoke-remote.sh` |
+| `--uninstall` | Remove the service, binary and `/etc/kairo` |
 
-# Omit port → reuse .deploy-last PORT, else pick random 18000–28999
-./scripts/deploy-remote.sh 212.8.248.187 sus
+The token lives in `/etc/kairo/kairo.env` (mode 640, root). Read it with:
 
-# Smoke (URL, --port, env, or .deploy-last)
-KAIRO_URL=http://212.8.248.187:19615 ./scripts/smoke-remote.sh
-./scripts/smoke-remote.sh --port 19615
+```bash
+ssh my-user@my-host "sudo grep KAIRO_API_TOKEN /etc/kairo/kairo.env | cut -d= -f2"
+```
 
-# Remove
-./scripts/deploy-remote.sh 212.8.248.187 sus --uninstall
+```bash
+KAIRO_URL=http://my-host:19615 KAIRO_TOKEN=... ./scripts/smoke-remote.sh   # token only if the server has one
 ```
 
 ## Development

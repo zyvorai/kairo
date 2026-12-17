@@ -74,3 +74,30 @@
   margin: 0 auto 2rem;
   color: var(--ifm-color-emphasis-700);
 }
+
+.heroMark {
+  display: block;
+  margin: 0 auto 1.5rem;
+  border-radius: 18px;
+}
+
+.gradient {
+  background: linear-gradient(90deg, #7d7aff, #64d2ff);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.shot {
+  display: block;
+  width: min(1100px, 100%);
+  height: auto;
+  margin: 3.5rem auto 0;
+  border-radius: 22px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow: 0 40px 120px rgba(10, 132, 255, 0.18);
+}
+
+.heroBanner :global(.hero__title) {
+  font-size: clamp(2.4rem, 5.4vw, 4.75rem);
+}

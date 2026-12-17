@@ -25,6 +25,12 @@
 #   --dry-run     Print what would happen; make no changes
 #   --skip-smoke  Skip the smoke-remote.sh step at the end
 #   --verbose     Show full remote command output
+#   --binary F    Install this prebuilt linux binary instead of cross-compiling (no Go needed)
+#   --no-auth     Do not require a token (the console and API are then open to anyone who can reach the port)
+#   --print-token Print the sign-in token at the end (otherwise only the command that reads it)
+#
+# Sign-in: the first deploy generates KAIRO_API_TOKEN in /etc/kairo/kairo.env (mode 640, root).
+# Redeploys keep it. Read it with: sudo grep KAIRO_API_TOKEN /etc/kairo/kairo.env | cut -d= -f2
 #
 # Port resolution (first match wins):
 #   1. --port N
@@ -60,6 +66,9 @@ UNINSTALL_MODE=false
 DRY_RUN=false
 SKIP_SMOKE=false
 VERBOSE=false
+BINARY=""
+AUTH=1
+PRINT_TOKEN=false
 PORT_FROM_CLI=""
 POSITIONAL=()
 while [ $# -gt 0 ]; do
@@ -77,6 +86,14 @@ while [ $# -gt 0 ]; do
         --dry-run)    DRY_RUN=true; shift ;;
         --skip-smoke) SKIP_SMOKE=true; shift ;;
         --verbose)    VERBOSE=true; shift ;;
+        --no-auth)    AUTH=0; shift ;;
+        --print-token) PRINT_TOKEN=true; shift ;;
+        --binary)
+            [ $# -ge 2 ] || error "--binary requires a path"
+            BINARY="$2"
+            shift 2
+            ;;
+        --binary=*)   BINARY="${1#*=}"; shift ;;
         --help|-h)
             sed -n '2,45p' "$0" | sed 's/^# \{0,1\}//'
             exit 0
@@ -138,7 +155,7 @@ SUDO=""
 [ "$USER" != "root" ] && SUDO="sudo"
 
 DEPLOY_SSH_OPTS=(
-    -o StrictHostKeyChecking=no
+    -o StrictHostKeyChecking=accept-new
     -o ConnectTimeout=15
     -o ServerAliveInterval=15
     -o ServerAliveCountMax=8
@@ -224,12 +241,18 @@ info "Remote: linux/${GOARCH}"
 step "Cross-compiling kairo for linux/${GOARCH}"
 BUILD_DIR="$(mktemp -d)"
 trap 'rm -rf "$BUILD_DIR"' EXIT
-(
-    cd "$REPO_DIR"
-    CGO_ENABLED=0 GOOS=linux GOARCH="$GOARCH" \
-        go build -trimpath -ldflags="-s -w" -o "$BUILD_DIR/kairo" ./cmd/kairo
-)
-info "Built $BUILD_DIR/kairo"
+if [ -n "$BINARY" ]; then
+    [ -f "$BINARY" ] || error "--binary: no such file: $BINARY"
+    cp "$BINARY" "$BUILD_DIR/kairo"
+    info "Using prebuilt binary $BINARY (it must be a linux/${GOARCH} build)"
+else
+    (
+        cd "$REPO_DIR"
+        CGO_ENABLED=0 GOOS=linux GOARCH="$GOARCH" \
+            go build -trimpath -ldflags="-s -w" -o "$BUILD_DIR/kairo" ./cmd/kairo
+    )
+    info "Built $BUILD_DIR/kairo"
+fi
 
 # ── Step 3: install binary + examples + env + unit ──
 step "Installing kairo on ${HOST}"
@@ -243,15 +266,32 @@ _ssh "
     rm -f /tmp/kairo-examples.tgz
 "
 
-cat > "$BUILD_DIR/kairo.env" <<ENVEOF
-KAIRO_ADDR=0.0.0.0:${KAIRO_PORT}
-ENVEOF
-_scp "$BUILD_DIR/kairo.env" "${USER}@${HOST}:/tmp/kairo.env.new"
-# Refresh listen address on every deploy so KAIRO_PORT changes take effect.
-_ssh "
-    $SUDO install -m 640 /tmp/kairo.env.new $REMOTE_ENV
-    rm -f /tmp/kairo.env.new
-"
+# Refresh the listen address on every deploy so KAIRO_PORT changes take effect, and
+# keep the sign-in token across redeploys (generated once, on the host, never printed).
+cat > "$BUILD_DIR/kairo-env.sh" <<'ENVSH'
+#!/bin/sh
+set -eu
+port="$1"; auth="$2"; env=/etc/kairo/kairo.env
+tok=""
+if [ "$auth" = 1 ]; then
+  tok=$(sed -n 's/^KAIRO_API_TOKEN=//p' "$env" 2>/dev/null | head -n 1 || true)
+  [ -n "$tok" ] || tok=$(head -c 24 /dev/urandom | od -An -tx1 | tr -d ' 
+')
+fi
+umask 037
+mkdir -p /etc/kairo
+{ printf 'KAIRO_ADDR=0.0.0.0:%s
+' "$port"; [ -z "$tok" ] || printf 'KAIRO_API_TOKEN=%s
+' "$tok"; } > "$env.new"
+chmod 640 "$env.new"
+mv "$env.new" "$env"
+rm -f "$0"
+ENVSH
+_scp "$BUILD_DIR/kairo-env.sh" "${USER}@${HOST}:/tmp/kairo-env.sh"
+_ssh "$SUDO sh /tmp/kairo-env.sh ${KAIRO_PORT} ${AUTH}"
+if [ "$AUTH" = 0 ]; then
+    warn "--no-auth: the console and the API are open to anyone who can reach port ${KAIRO_PORT}"
+fi
 
 _scp "$REPO_DIR/systemd/kairo.service" "${USER}@${HOST}:/tmp/kairo.service.new"
 _ssh "$SUDO install -m 644 /tmp/kairo.service.new $REMOTE_UNIT && rm -f /tmp/kairo.service.new"
@@ -295,10 +335,25 @@ deploy_ui_checklist "health"  "$(_ssh_batch "curl -s -o /dev/null -w '%{http_cod
 
 kairo_print_success "$HOST" 0
 
+if [ "$AUTH" = 1 ]; then
+    TOKEN_CMD="sudo grep KAIRO_API_TOKEN ${REMOTE_ENV} | cut -d= -f2"
+    info "Sign in at ${BASE_URL} with the API token. Read it with:"
+    echo "    ssh ${USER}@${HOST} \"${TOKEN_CMD}\""
+    if $PRINT_TOKEN; then
+        KAIRO_TOKEN="$(_ssh_batch "$SUDO sed -n 's/^KAIRO_API_TOKEN=//p' $REMOTE_ENV" | tr -d '\r')"
+        echo "    token: ${KAIRO_TOKEN}"
+    fi
+fi
+info "The console speaks plain HTTP; put it behind TLS before exposing it beyond a trusted network."
+
 # ── Step 6: smoke from the workstation against the remote URL ──
 if $SKIP_SMOKE; then
     info "Skipped smoke-remote.sh (--skip-smoke)"
 else
     step "Running scripts/smoke-remote.sh against ${BASE_URL}"
-    ( cd "$REPO_DIR" && KAIRO_URL="$BASE_URL" ./scripts/smoke-remote.sh )
+    SMOKE_TOKEN=""
+    if [ "$AUTH" = 1 ]; then
+        SMOKE_TOKEN="$(_ssh_batch "$SUDO sed -n 's/^KAIRO_API_TOKEN=//p' $REMOTE_ENV" | tr -d '\r')"
+    fi
+    ( cd "$REPO_DIR" && KAIRO_URL="$BASE_URL" KAIRO_TOKEN="$SMOKE_TOKEN" ./scripts/smoke-remote.sh )
 fi

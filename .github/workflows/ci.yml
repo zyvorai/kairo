@@ -36,3 +36,35 @@ jobs:
         run: cd website && npm ci
       - name: Build
         run: cd website && npm run build
+
+  chart:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: azure/setup-helm@v5
+      - run: helm lint charts/kairo
+      - run: helm template test charts/kairo > /tmp/rendered.yaml
+      - name: Token Secret and env are wired
+        run: |
+          grep -q 'name: test-auth' /tmp/rendered.yaml
+          grep -q 'KAIRO_API_TOKEN' /tmp/rendered.yaml
+          helm template test charts/kairo --set auth.enabled=false | (! grep -q KAIRO_API_TOKEN)
+
+  kind-e2e:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: helm/kind-action@v1
+        with: {cluster_name: kind}
+      - run: docker build -t kairo:e2e .
+      - run: kind load docker-image kairo:e2e
+      - name: Install the chart and sign in with the generated token
+        run: |
+          helm install kairo charts/kairo --set image.repository=kairo --set image.tag=e2e \
+            --set replicaCount=1 --set podDisruptionBudget.enabled=false --wait --timeout 120s
+          TOKEN="$(kubectl get secret kairo-auth -o jsonpath='{.data.token}' | base64 -d)"
+          kubectl port-forward svc/kairo 18080:80 >/tmp/pf.log 2>&1 &
+          sleep 3
+          curl -fsS http://127.0.0.1:18080/healthz | grep -q '"ok":true'
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:18080/api/v1/examples)" = 401
+          curl -fsS -H "Authorization: Bearer ${TOKEN}" http://127.0.0.1:18080/api/v1/examples | grep -q clusterYaml
