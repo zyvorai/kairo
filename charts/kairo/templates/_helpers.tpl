@@ -11,7 +11,7 @@ app.kubernetes.io/managed-by: {{ .Release.Service }}
 {{/* "true" when the Gateway API front door should render: gateway.enabled=true, or "auto" and the GatewayClass exists. */}}
 {{- define "kairo.gatewayEnabled" -}}
 {{- if eq (toString .Values.gateway.enabled) "true" -}}true
-{{- else if eq (toString .Values.gateway.enabled) "auto" -}}{{- if lookup "gateway.networking.k8s.io/v1" "GatewayClass" "" .Values.gateway.className -}}true{{- end -}}
+{{- else if eq (toString .Values.gateway.enabled) "auto" -}}{{- if .Capabilities.APIVersions.Has "gateway.networking.k8s.io/v1/GatewayClass" -}}{{- if lookup "gateway.networking.k8s.io/v1" "GatewayClass" "" .Values.gateway.className -}}true{{- end -}}{{- end -}}
 {{- end -}}
 {{- end -}}
 

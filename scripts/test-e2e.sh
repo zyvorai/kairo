@@ -13,7 +13,7 @@ for _ in $(seq 1 50); do
 done
 curl -fsS "http://127.0.0.1:${PORT}/readyz" | grep -q '"ready":true'
 curl -fsS "http://127.0.0.1:${PORT}/api/v1/version" | grep -q '"service":"kairo"'
-curl -fsS "http://127.0.0.1:${PORT}/" | grep -q "Know before"
+curl -fsS "http://127.0.0.1:${PORT}/" | grep -q "<title>Kairo"
 python3 - <<PY
 import json, urllib.request
 base='http://127.0.0.1:${PORT}'
@@ -67,7 +67,7 @@ assert p['cost']['estimate'] is True, p
 print('e2e consolidate ok')
 PY
 # the UI ships the new views
-curl -fsS "http://127.0.0.1:${PORT}/" | grep -q 'id="explore"'
+curl -fsS "http://127.0.0.1:${PORT}/" | grep -q 'data-view="explore"'
 curl -fsS "http://127.0.0.1:${PORT}/app.js" | grep -q '/api/v1/consolidate'
 
 # --- disruption risk, right-sizing and pool-loss resilience: CLI and API ---
@@ -152,3 +152,19 @@ set +e
 set -e
 rm -rf "$E2E_DIR"
 echo "e2e cli ok"
+
+# --- sign-in: with KAIRO_API_TOKEN the API needs the bearer token; the console and probes stay open ---
+TPORT=$((PORT + 1))
+KAIRO_API_TOKEN=e2e-token ./bin/kairo serve -addr "127.0.0.1:${TPORT}" >"${TMPDIR:-/tmp}/kairo-e2e-auth.log" 2>&1 &
+tpid=$!
+trap 'kill "$pid" "$tpid" 2>/dev/null || true' EXIT
+for _ in $(seq 1 50); do
+  if curl -fsS "http://127.0.0.1:${TPORT}/healthz" >/dev/null; then break; fi
+  sleep 0.1
+done
+curl -fsS "http://127.0.0.1:${TPORT}/api/v1/auth/status" | grep -q '"auth_required":true'
+curl -fsS "http://127.0.0.1:${TPORT}/" >/dev/null
+[ "$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:${TPORT}/api/v1/examples")" = 401 ]
+[ "$(curl -s -o /dev/null -w '%{http_code}' -H 'Authorization: Bearer wrong' "http://127.0.0.1:${TPORT}/api/v1/examples")" = 401 ]
+curl -fsS -H 'Authorization: Bearer e2e-token' "http://127.0.0.1:${TPORT}/api/v1/examples" | grep -q clusterYaml
+echo "auth e2e ok"
