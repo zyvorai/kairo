@@ -1,0 +1,36 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "kairo.fullname" . }}
+  labels:
+    {{- include "kairo.labels" . | nindent 4 }}
+spec:
+  replicas: {{ .Values.replicaCount }}
+  strategy: {type: RollingUpdate, rollingUpdate: {maxUnavailable: 0, maxSurge: 1}}
+  selector:
+    matchLabels: {app.kubernetes.io/name: {{ include "kairo.name" . }}, app.kubernetes.io/instance: {{ .Release.Name }}}
+  template:
+    metadata:
+      labels: {app.kubernetes.io/name: {{ include "kairo.name" . }}, app.kubernetes.io/instance: {{ .Release.Name }}}
+    spec:
+      serviceAccountName: {{ include "kairo.sa" . }}
+      automountServiceAccountToken: false
+      securityContext:
+        {{- toYaml .Values.podSecurityContext | nindent 8 }}
+      containers:
+      - name: kairo
+        image: "{{ .Values.image.repository }}:{{ .Values.image.tag | default .Chart.AppVersion }}"
+        imagePullPolicy: {{ .Values.image.pullPolicy }}
+        args: ["serve", "-addr", ":8080"]
+        ports: [{name: http, containerPort: 8080}]
+        {{- if .Values.auth.enabled }}
+        env:
+        - name: KAIRO_API_TOKEN
+          valueFrom: {secretKeyRef: {name: {{ include "kairo.authSecret" . | quote }}, key: {{ .Values.auth.secretKey | quote }}}}
+        {{- end }}
+        readinessProbe: {httpGet: {path: /readyz, port: http}, initialDelaySeconds: 1, periodSeconds: 5}
+        livenessProbe: {httpGet: {path: /healthz, port: http}, initialDelaySeconds: 3, periodSeconds: 10}
+        resources:
+          {{- toYaml .Values.resources | nindent 10 }}
+        securityContext:
+          {{- toYaml .Values.containerSecurityContext | nindent 10 }}

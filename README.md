@@ -302,6 +302,22 @@ kubectl get nodes,pods,deployments,statefulsets,daemonsets,services,pvc,pdb,reso
 
 `kubectl get ... -o yaml` returns a `List`; the current dependency-light reader focuses on individual objects or JSON arrays. A production collector should normalize Lists into objects before the simulation engine.
 
+## Kubernetes
+
+```bash
+helm install kairo charts/kairo --namespace kairo --create-namespace
+```
+
+The chart generates an API token once, keeps it across upgrades and uninstalls (`helm.sh/resource-policy: keep`), and prints the commands to open the console and read the token:
+
+```bash
+kubectl -n kairo get secret kairo-auth -o jsonpath='{.data.token}' | base64 -d; echo
+```
+
+If a Setura GatewayClass exists in the cluster (`gateway.className`, default `setura`), the chart also creates a Gateway and HTTPRoute (`gateway.enabled: auto`). Set `gateway.hostnames` to route by name and `gateway.tls.enabled` with a certificate Secret for HTTPS, or use `ingress.enabled` instead. Otherwise reach it with `kubectl port-forward svc/kairo 8080:80`. Bring your own token with `auth.existingSecret`, or turn sign-in off with `auth.enabled=false` for a private instance.
+
+Kairo never calls the Kubernetes API, so the pod runs with no service account token, a read-only root filesystem and all capabilities dropped. The image is built from the `Dockerfile` in this repo (`ghcr.io/zyvorai/kairo` is the default repository; set `image.repository` and `image.tag` for your own registry).
+
 ## Docker
 
 ```bash

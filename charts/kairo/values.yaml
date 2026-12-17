@@ -1,0 +1,60 @@
+replicaCount: 2
+image:
+  repository: ghcr.io/zyvorai/kairo
+  # Defaults to the chart appVersion.
+  tag: ""
+  pullPolicy: IfNotPresent
+service:
+  type: ClusterIP
+  port: 80
+resources:
+  requests: {cpu: 50m, memory: 64Mi}
+  limits: {cpu: "1", memory: 256Mi}
+serviceAccount:
+  create: true
+  name: ""
+# Console sign-in and bearer token for /api. On by default: a token is generated at install, kept across upgrades,
+# and read with the command `helm install` prints. Bring your own with existingSecret, or set enabled=false for a
+# private, port-forwarded instance.
+auth:
+  enabled: true
+  existingSecret: ""
+  secretKey: token
+podSecurityContext:
+  runAsNonRoot: true
+  seccompProfile: {type: RuntimeDefault}
+containerSecurityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  runAsNonRoot: true
+  runAsUser: 65532
+  capabilities: {drop: [ALL]}
+podDisruptionBudget:
+  enabled: true
+  minAvailable: 1
+networkPolicy:
+  enabled: false
+ingress:
+  enabled: false
+  className: ""
+  annotations: {}
+  hosts:
+  - host: kairo.example.com
+    paths:
+    - path: /
+      pathType: Prefix
+  tls: []
+
+# Gateway API front door served by Setura, an alternative to `ingress` (enable one, not both).
+# Needs the Setura controller: setura gateway install --image ghcr.io/zyvorai/zyvor-setura-gateway:0.7.0
+gateway:
+  # "auto" renders the Gateway and HTTPRoute when the GatewayClass below exists in the cluster; true or false force it.
+  enabled: auto
+  className: setura
+  # Empty matches any host (reach it on the gateway address). Set names to route by Host header.
+  hostnames: []
+  httpPort: 80
+  httpsPort: 443
+  tls:
+    enabled: false
+    secretName: kairo-tls

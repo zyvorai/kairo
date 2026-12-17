@@ -1,0 +1,16 @@
+Kairo is installed.
+{{- if include "kairo.gatewayEnabled" . }}
+
+Open it on the Setura gateway address:
+  kubectl -n {{ .Release.Namespace }} get gateway {{ include "kairo.fullname" . }} -o jsonpath='http://{.status.addresses[0].value}{"\n"}'
+{{- else }}
+
+No Gateway API controller was found, so open it with a port-forward:
+  kubectl -n {{ .Release.Namespace }} port-forward svc/{{ include "kairo.fullname" . }} 8080:{{ .Values.service.port }}
+  then http://localhost:8080
+{{- end }}
+{{- if .Values.auth.enabled }}
+
+Sign-in token:
+  kubectl -n {{ .Release.Namespace }} get secret {{ include "kairo.authSecret" . }} -o jsonpath='{.data.{{ .Values.auth.secretKey }}}' | base64 -d; echo
+{{- end }}
