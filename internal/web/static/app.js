@@ -147,15 +147,44 @@ function setBusy(busy) {
   button.firstChild.textContent = busy ? 'Simulating… ' : 'Run simulation ';
 }
 
+const REDUCED = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+function countUp(el, to) {
+  if (REDUCED || !window.requestAnimationFrame) { el.textContent = to; return; }
+  const t0 = performance.now(), from = num(el.textContent);
+  const step = (t) => { const k = Math.min(1, (t - t0) / 700); el.textContent = Math.round(from + (to - from) * (1 - Math.pow(1 - k, 3))); if (k < 1) requestAnimationFrame(step); };
+  requestAnimationFrame(step);
+}
+function sevStrip(risks) {
+  const n = { high: 0, medium: 0, low: 0 };
+  (risks || []).forEach(x => { n[x.severity === 'critical' || x.severity === 'high' ? 'high' : x.severity === 'medium' ? 'medium' : 'low']++; });
+  const total = n.high + n.medium + n.low;
+  if (!total) return '';
+  const seg = (k, v) => v ? `<i class="sv-${k}" style="flex:${num(v)}"></i>` : '';
+  return `<div class="sevstrip"><div class="sv-bar">${seg('high', n.high)}${seg('medium', n.medium)}${seg('low', n.low)}</div><div class="sv-key"><span class="sv-high">${num(n.high)} high</span><span class="sv-medium">${num(n.medium)} medium</span><span class="sv-low">${num(n.low)} low</span></div></div>`;
+}
+function podGrid(pods) {
+  const cards = (pods || []).map(p => {
+    const bad = p.blockedBy || (p.action === 'evict' && !p.reschedulable) || p.action === 'unmanaged';
+    return `<i class="${bad ? 'pt bad' : 'pt good'}" title="${esc(p.namespace)}/${esc(p.name)} · ${esc(p.action)}"></i>`;
+  }).join('');
+  return cards ? `<div class="podgrid" aria-hidden="true">${cards}</div><div class="pg-key"><span class="good">can move</span><span class="bad">blocked or lost</span></div>` : '';
+}
+function nodeBars(nodes) {
+  const bar = (v, c) => `<div class="nb-track"><i style="width:${Math.min(100, Math.round(num(c) > 0 ? num(v) / num(c) * 100 : 0))}%"></i></div>`;
+  return `<div class="nodebars">${nodes.map(n => `<div class="nb ${n.removable ? 'remove' : 'keep'}"><div class="nb-name">${esc(n.name)}<small>${n.removable ? 'can be removed' : 'stays'}</small></div><div class="nb-rows"><span>CPU</span>${bar(n.cpuRequested, n.cpuCapacity)}<span>Mem</span>${bar(n.memoryRequestedBytes, n.memoryCapacityBytes)}</div></div>`).join('')}</div>`;
+}
+function levelBars(nodes) {
+  const col = (s) => s >= 60 ? 'bad' : s >= 30 ? 'mid' : 'ok';
+  return `<div class="levelbars">${nodes.map(n => `<div class="lb"><span>${esc(n.name)}</span><div class="lb-track"><i class="${col(num(n.score))}" style="width:${Math.min(100, num(n.score))}%"></i></div><b>${num(n.score)}</b></div>`).join('')}</div>`;
+}
 function showResult(r) {
   $('result-empty').classList.add('hidden');
   $('result-content').classList.remove('hidden');
   $('verdict').textContent = r.verdict;
   $('verdict').className = 'verdict ' + r.verdict;
   $('cluster-name').textContent = `${r.clusterName} · ${r.riskLevel} risk`;
-  $('score').textContent = r.blastRadius;
-  const ring = $('score-ring'); ring.style.setProperty('--score', r.blastRadius);
-  ring.style.background = `conic-gradient(${r.blastRadius >= 60 ? 'var(--red)' : r.blastRadius >= 30 ? 'var(--amber)' : 'var(--green)'} ${r.blastRadius}%, var(--track) 0)`;
+  const ring = $('score-ring'); ring.style.setProperty('--score', num(r.blastRadius)); countUp($('score'), num(r.blastRadius));
+  $('sevstrip').innerHTML = sevStrip(r.risks);
   lastResult = r; drawGate();
   $('unsched').textContent = r.unschedulablePods;
   $('restarted').textContent = r.podsRestarted;
@@ -253,7 +282,7 @@ function renderDrain(r) {
     return `<tr class="${bad ? 'bad' : 'good'}"><td>${esc(p.namespace)}/${esc(p.name)}</td><td>${esc(p.node)}</td><td>${esc(p.action)}</td><td>${esc(note)}</td></tr>`;
   }).join('');
   return `<div class="x-verdict" style="color:${verdictColor(r.verdict)}">${esc(r.verdict)}</div><p class="x-summary">Drain ${esc(r.nodes.join(', '))}</p>` +
-    metrics([['Evicted', num(r.evicted)], ['Ignored', num(r.ignored)], ['Unmanaged', num(r.unmanaged)], ['Unschedulable', num(r.unschedulable)], ['PDB-blocked', num(r.pdbBlocked)]]) +
+    podGrid(r.pods) + metrics([['Evicted', num(r.evicted)], ['Ignored', num(r.ignored)], ['Unmanaged', num(r.unmanaged)], ['Unschedulable', num(r.unschedulable)], ['PDB-blocked', num(r.pdbBlocked)]]) +
     (rows ? `<table class="x-table"><thead><tr><th>Pod</th><th>Node</th><th>Action</th><th>Outcome</th></tr></thead><tbody>${rows}</tbody></table>` : '<p class="x-note">No pods run on these nodes.</p>') +
     (r.risks.length ? `<div class="x-h">Findings</div><div>${r.risks.map(riskHTML).join('')}</div>` : '');
 }
@@ -263,7 +292,7 @@ function renderConsolidate(r) {
   const moves = r.moves.map(m => `<tr><td>${esc(m.namespace)}/${esc(m.name)}</td><td>${esc(m.from)}</td><td>${esc(m.to)}</td></tr>`).join('');
   return `<p class="x-summary">${esc(r.summary)}</p>` +
     metrics([['Nodes', `${num(r.nodesBefore)} → ${num(r.nodesAfter)}`], ['CPU reclaimed', `${num(r.cpuReclaimCores)} cores`], ['Memory reclaimed', bytes(r.memoryReclaimBytes)], ['CPU requested', `${pct(r.utilization.cpuBefore)} → ${pct(r.utilization.cpuAfter)}`], ['Memory requested', `${pct(r.utilization.memoryBefore)} → ${pct(r.utilization.memoryAfter)}`]]) +
-    costHTML(r.cost) +
+    costHTML(r.cost) + nodeBars(r.nodes) +
     `<table class="x-table"><thead><tr><th>Node</th><th>Plan</th><th>CPU requested</th><th>Memory requested</th><th>Why it stays</th></tr></thead><tbody>${rows}</tbody></table>` +
     (moves ? `<div class="x-h">Pods to reschedule</div><table class="x-table"><thead><tr><th>Pod</th><th>From</th><th>To</th></tr></thead><tbody>${moves}</tbody></table>` : '') +
     `<div class="x-h">Not modelled</div><ul class="x-list">${r.notModelled.map(x => `<li>${esc(x)}</li>`).join('')}</ul>`;
@@ -278,7 +307,7 @@ function renderDisruption(r) {
       (factors ? `<table class="x-table"><thead><tr><th>Factor</th><th>Points</th><th>Inputs</th></tr></thead><tbody>${factors}</tbody></table>` : '<p class="x-note">No scored factor applies.</p>') + unknowns;
   }).join('');
   const model = r.weights.map(w => `<li>${esc(w.code)}: max ${num(w.maxPoints)}, saturates at ${num(w.saturatesAt)} ${esc(w.unit)}. ${esc(w.description)}</li>`).join('');
-  return `<p class="x-summary">${esc(r.summary)}</p>${r.warnings.map(w => `<p class="x-note">${esc(w)}</p>`).join('')}${cards}` +
+  return `<p class="x-summary">${esc(r.summary)}</p>${levelBars(r.nodes)}${r.warnings.map(w => `<p class="x-note">${esc(w)}</p>`).join('')}${cards}` +
     `<div class="x-h">Scoring model</div><ul class="x-list">${model}</ul><div class="x-h">Not modelled</div><ul class="x-list">${r.notModelled.map(x => `<li>${esc(x)}</li>`).join('')}</ul>`;
 }
 
@@ -385,3 +414,8 @@ function syncNav() { navShell.classList.toggle('scrolled', window.scrollY > 8); 
 syncNav();
 window.addEventListener('scroll', syncNav, {passive: true});
 boot();
+
+if ('IntersectionObserver' in window && !REDUCED) {
+  const io = new IntersectionObserver((es) => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } }), { threshold: 0.15 });
+  document.querySelectorAll('.card, .panel').forEach(el => { el.classList.add('reveal'); io.observe(el); });
+}

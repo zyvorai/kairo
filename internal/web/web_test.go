@@ -62,10 +62,13 @@ func TestHTMLInterpolationsAreEscaped(t *testing.T) {
 	safe := []*regexp.Regexp{
 		regexp.MustCompile(`^(esc|escapeHTML)\(`),                                                           // escaped text
 		regexp.MustCompile(`^(num|pct|bytes|humanBytes|signed|joinEsc|fmtUnit)\(`),                          // numbers only
-		regexp.MustCompile(`^(costHTML|metrics|riskHTML)\(`),                                                // helpers that escape internally
+		regexp.MustCompile(`^(costHTML|metrics|riskHTML|sevStrip|podGrid|nodeBars|levelBars)\(`),            // helpers that escape internally
 		regexp.MustCompile(`^(rows|moves|div|scRows|notes|factors|blockers|unknowns|cards|model|missing)$`), // joined from escaped cells above
 		regexp.MustCompile(`^[\w.]+(\.map\(.*\.join\(''\))$`),                                               // list built with esc()/helpers
 		regexp.MustCompile(`^[\w.]+ \? '[A-Za-z -]*' : '[A-Za-z -]*'$`),                                     // choice between literal class names
+		regexp.MustCompile(`^(bar|col|seg)\(`),                                                              // local helpers that return numbers or fixed class literals
+		regexp.MustCompile(`^k$`),                                                                           // seg(): class-name parameter, only ever passed string literals
+		regexp.MustCompile(`^Math\.(min|round)\(`),                                                          // numeric only
 		regexp.MustCompile(`^verdictColor\(`),                                                               // returns a fixed colour literal
 		regexp.MustCompile(`^(sign|rolling)$`),                                                              // '+'/'' and a count computed locally
 	}
