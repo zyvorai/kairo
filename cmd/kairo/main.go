@@ -55,9 +55,9 @@ func serve(args []string) {
 	_ = fs.Parse(args)
 	cluster := readOptional("examples/cluster.yaml")
 	desired := readOptional("examples/desired.yaml")
-	srv := api.Server{Version: version, Log: slog.Default(), Web: webui.Handler(), ExampleCluster: cluster, ExampleDesired: desired}
+	srv := api.Server{Version: version, Token: os.Getenv("KAIRO_API_TOKEN"), Log: slog.Default(), Web: webui.Handler(), ExampleCluster: cluster, ExampleDesired: desired}
 	httpSrv := api.NewHTTPServer(*addr, srv.Handler())
-	slog.Info("kairo listening", "addr", *addr)
+	slog.Info("kairo listening", "addr", *addr, "auth", srv.Token != "")
 	if err := httpSrv.ListenAndServe(); err != nil && err != http.ErrServerClosed {
 		slog.Error("server failed", "error", err)
 		os.Exit(1)

@@ -56,6 +56,17 @@ fail() { printf '  ❌ %s\n' "$*" >&2; exit 1; }
 
 echo "Kairo smoke → ${BASE}"
 
+# A token is only needed when the server has one; KAIRO_TOKEN is sent as a bearer header and never printed.
+CURL_AUTH=()
+[ -n "${KAIRO_TOKEN:-}" ] && CURL_AUTH=(-H "Authorization: Bearer ${KAIRO_TOKEN}")
+AUTH_REQUIRED="$(curl -sS "${BASE}/api/v1/auth/status" 2>/dev/null | grep -c '"auth_required":true' || true)"
+if [ "$AUTH_REQUIRED" != "0" ]; then
+  [ -n "${KAIRO_TOKEN:-}" ] || fail "this server requires a token: set KAIRO_TOKEN"
+  code="$(curl -sS -o /dev/null -w '%{http_code}' "${BASE}/api/v1/examples")"
+  [ "$code" = "401" ] || fail "API answered ${code} without a token (expected 401)"
+  pass "API refuses requests without a token"
+fi
+
 code="$(curl -sS -o "${TMPDIR_SMOKE}/kairo-smoke-health.json" -w '%{http_code}' "${BASE}/healthz")"
 [ "$code" = "200" ] || fail "healthz HTTP ${code}"
 grep -q '"ok":true\|"ok": true' "${TMPDIR_SMOKE}/kairo-smoke-health.json" || fail "healthz body missing ok=true"
@@ -66,22 +77,23 @@ code="$(curl -sS -o "${TMPDIR_SMOKE}/kairo-smoke-dash.html" -w '%{http_code}' "$
 grep -qi 'Know before\|kairo\|html' "${TMPDIR_SMOKE}/kairo-smoke-dash.html" || fail "dashboard body unexpected"
 pass "dashboard"
 
-code="$(curl -sS -o "${TMPDIR_SMOKE}/kairo-smoke-examples.json" -w '%{http_code}' "${BASE}/api/v1/examples")"
+code="$(curl -sS ${CURL_AUTH[@]+"${CURL_AUTH[@]}"} -o "${TMPDIR_SMOKE}/kairo-smoke-examples.json" -w '%{http_code}' "${BASE}/api/v1/examples")"
 [ "$code" = "200" ] || fail "examples HTTP ${code}"
 grep -q 'clusterYaml\|desiredYaml' "${TMPDIR_SMOKE}/kairo-smoke-examples.json" || fail "examples missing YAML fields"
 pass "examples"
 
 python3 - <<PY
-import json, urllib.request, sys
+import json, os, urllib.request, sys
 base = "${BASE}"
-ex = json.load(urllib.request.urlopen(base + "/api/v1/examples"))
+auth = {"Authorization": "Bearer " + os.environ["KAIRO_TOKEN"]} if os.environ.get("KAIRO_TOKEN") else {}
+ex = json.load(urllib.request.urlopen(urllib.request.Request(base + "/api/v1/examples", headers=auth)))
 if not ex.get("clusterYaml") or not ex.get("desiredYaml"):
     print("examples payload empty — demo YAMLs not shipped?", file=sys.stderr)
     sys.exit(1)
 req = urllib.request.Request(
     base + "/api/v1/simulate",
     data=json.dumps(ex).encode(),
-    headers={"Content-Type": "application/json"},
+    headers={"Content-Type": "application/json", **auth},
     method="POST",
 )
 r = json.load(urllib.request.urlopen(req))

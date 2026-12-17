@@ -25,6 +25,7 @@ func NewHTTPServer(addr string, h http.Handler) *http.Server {
 
 type Server struct {
 	Version        string
+	Token          string // when set, every /api/ endpoint except the probes, version and auth status needs it as a bearer token
 	Log            *slog.Logger
 	Web            http.Handler
 	ExampleCluster string
@@ -57,6 +58,12 @@ func (s Server) routes() []route {
 			}
 			writeJSON(w, 200, map[string]string{"service": "kairo", "version": v})
 		}},
+		{Route{"GET", "/api/v1/auth/status"}, func(w http.ResponseWriter, r *http.Request) {
+			writeJSON(w, 200, map[string]bool{"auth_required": s.Token != ""})
+		}},
+		{Route{"POST", "/api/v1/auth/check"}, func(w http.ResponseWriter, r *http.Request) {
+			w.WriteHeader(204) // reaching the handler means the middleware accepted the token
+		}},
 		{Route{"GET", "/api/v1/examples"}, func(w http.ResponseWriter, r *http.Request) {
 			writeJSON(w, 200, map[string]string{"clusterYaml": s.ExampleCluster, "desiredYaml": s.ExampleDesired})
 		}},
@@ -84,7 +91,7 @@ func (s Server) Handler() http.Handler {
 		m.HandleFunc(r.Method+" "+r.Path, r.h)
 	}
 	m.Handle("/", s.Web)
-	return logging(s.Log, m)
+	return logging(s.Log, s.auth(m))
 }
 
 // decode reads a size-limited JSON body into v, writing the error response
