@@ -2,8 +2,8 @@ apiVersion: v2
 name: kairo
 description: "Kubernetes change intelligence: simulate a change, get a SAFE, REVIEW or BLOCK verdict"
 type: application
-version: 0.2.0
-appVersion: "0.2.0"
+version: 0.3.0
+appVersion: "0.3.0"
 home: https://github.com/zyvorai/kairo
 sources: [https://github.com/zyvorai/kairo]
 maintainers:

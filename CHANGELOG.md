@@ -4,6 +4,8 @@ All notable changes to Kairo are documented here.
 
 ## Unreleased
 
+## 0.3.0 — 2026-12-17
+
 ### Added
 
 - Run history: a History page keeps your last 20 simulations with their inputs, a blast-radius trend line and the change versus the previous run. Restore re-runs a past run's inputs; export as JSON; delete one run or clear all. Stored only in the browser (localStorage), cleared on sign-out, nothing sent to the server.
