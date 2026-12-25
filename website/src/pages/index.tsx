@@ -145,7 +145,7 @@ function EnterpriseCTA() {
             Need production support or SLAs?
           </Heading>
           <p className={styles.enterpriseCopy}>
-            Kairo is source-available under the Zyvor Production Licence v2.0: a commercial license is required to run it. Zyvor Enterprise adds
+            Kairo is source-available under the Zyvor Production Licence v2.0: a commercial license is required to run it beyond the free grants of the Free Use Addendum. Zyvor Enterprise adds
             production support, SLAs, and additional products for teams
             that need them.
           </p>
