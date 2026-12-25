@@ -21,7 +21,7 @@ Compare a cluster snapshot with a proposed change. Kairo simulates placement, dr
 
 ## Quickstart
 
-Requires Go 1.26+.
+Building from source requires Go 1.26+. Prebuilt binaries for Linux, macOS and Windows are on the [releases page](https://github.com/zyvorai/kairo/releases/latest).
 
 ```bash
 git clone https://github.com/zyvorai/kairo.git
