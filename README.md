@@ -2,6 +2,8 @@
 
 <img src="docs/assets/hero.svg" width="100%" alt="Kairo: know the blast radius before you deploy. A Kubernetes change-impact simulator.">
 
+<p align="center"><b>Find out what a change would break while it is still a file.</b></p>
+
 [![CI](https://github.com/zyvorai/kairo/actions/workflows/ci.yml/badge.svg)](https://github.com/zyvorai/kairo/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/zyvorai/kairo?label=release&color=0071e3)](https://github.com/zyvorai/kairo/releases)
 [![License: Zyvor Production Licence v2.0](https://img.shields.io/badge/license-Zyvor_Production_Licence_v2.0-0071e3)](LICENSE)
@@ -40,15 +42,58 @@ Kubernetes, Docker and a systemd deploy over SSH: [Guide](docs/GUIDE.md#kubernet
 
 ## What you get
 
-| Feature | What it does |
-|---|---|
-| **Placement simulation** | Greedy pod-fit against allocatable CPU, memory and GPU, with cordons, taints, `nodeSelector` and HPA worst case. |
-| **Change risks** | PVC shrink, network policy changes, strict PDBs, new security findings and exposure, removed API versions. |
-| **Admission checks** | ResourceQuota and LimitRange findings before apply. |
-| **Drain and consolidation** | Which drains are blocked, which nodes could be emptied, and an optional cost estimate from your prices. |
-| **Right-sizing and resilience** | Requests from your usage samples; spot pool and zone loss. |
-| **CI gate** | `kairo plan` with text, JSON or Markdown output, `-fail-on`, and exit code 3 on BLOCK. |
-| **Offline** | Kairo never calls the Kubernetes API; set `KAIRO_API_TOKEN` to require sign-in. [Sign in](docs/GUIDE.md#sign-in) |
+<table>
+<tr>
+<td width="50%" valign="top">
+
+**Placement simulation**<br>
+Greedy pod-fit against allocatable CPU, memory and GPU, with cordons, taints, `nodeSelector` and HPA worst case.
+
+</td>
+<td width="50%" valign="top">
+
+**Change risks**<br>
+PVC shrink, network policy changes, strict PDBs, new security findings and exposure, removed API versions.
+
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+
+**Admission checks**<br>
+ResourceQuota and LimitRange findings before apply.
+
+</td>
+<td width="50%" valign="top">
+
+**Drain and consolidation**<br>
+Which drains are blocked, which nodes could be emptied, and an optional cost estimate from your prices.
+
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+
+**Right-sizing and resilience**<br>
+Requests from your usage samples; spot pool and zone loss.
+
+</td>
+<td width="50%" valign="top">
+
+**CI gate**<br>
+`kairo plan` with text, JSON or Markdown output, `-fail-on`, and exit code 3 on BLOCK.
+
+</td>
+</tr>
+<tr>
+<td colspan="2" valign="top">
+
+**Offline**<br>
+Kairo never calls the Kubernetes API; set `KAIRO_API_TOKEN` to require sign-in. [Sign in](docs/GUIDE.md#sign-in)
+
+</td>
+</tr>
+</table>
 
 <a id="what-works-in-this-release"></a>
 
