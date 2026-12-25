@@ -6,7 +6,7 @@
 # Checks healthz, dashboard HTML, examples API, and a simulate round-trip.
 #
 # Usage:
-#   KAIRO_URL=http://212.8.248.187:19615 ./scripts/smoke-remote.sh
+#   KAIRO_URL=http://203.0.113.10:19615 ./scripts/smoke-remote.sh
 #   ./scripts/smoke-remote.sh --port 19615
 #   KAIRO_PORT=19615 ./scripts/smoke-remote.sh
 #   ./scripts/smoke-remote.sh   # uses HOST:PORT from .deploy-last
