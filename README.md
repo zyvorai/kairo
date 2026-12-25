@@ -1,9 +1,6 @@
 <div align="center">
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/social/kairo-banner-dark.png">
-  <img src="docs/social/kairo-banner-light.png" width="840" alt="Kairo: know the blast radius before you deploy. A Kubernetes change-impact simulator.">
-</picture>
+<img src="docs/assets/hero.svg" width="100%" alt="Kairo: know the blast radius before you deploy. A Kubernetes change-impact simulator.">
 
 [![CI](https://github.com/zyvorai/kairo/actions/workflows/ci.yml/badge.svg)](https://github.com/zyvorai/kairo/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/zyvorai/kairo?label=release&color=0071e3)](https://github.com/zyvorai/kairo/releases)
