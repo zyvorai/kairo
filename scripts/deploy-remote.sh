@@ -13,11 +13,11 @@
 #
 # Usage:
 #   ./scripts/deploy-remote.sh <host> [user] [password] [options]
-#   ./scripts/deploy-remote.sh 212.8.248.187 sus
-#   ./scripts/deploy-remote.sh 212.8.248.187 sus --port 19615
-#   KAIRO_PORT=19615 ./scripts/deploy-remote.sh 212.8.248.187 sus
-#   ./scripts/deploy-remote.sh 212.8.248.187 sus --uninstall
-#   ./scripts/deploy-remote.sh 212.8.248.187 sus --dry-run
+#   ./scripts/deploy-remote.sh 203.0.113.10 user
+#   ./scripts/deploy-remote.sh 203.0.113.10 user --port 19615
+#   KAIRO_PORT=19615 ./scripts/deploy-remote.sh 203.0.113.10 user
+#   ./scripts/deploy-remote.sh 203.0.113.10 user --uninstall
+#   ./scripts/deploy-remote.sh 203.0.113.10 user --dry-run
 #
 # Options:
 #   --port N      Listen/health-check TCP port (overrides env and .deploy-last)
