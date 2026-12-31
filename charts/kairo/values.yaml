@@ -46,7 +46,7 @@ ingress:
   tls: []
 
 # Gateway API front door served by Setura, an alternative to `ingress` (enable one, not both).
-# Needs the Setura controller: setura gateway install --image ghcr.io/zyvorai/zyvor-setura-gateway:0.7.0
+# Needs the Setura controller: setura gateway install --image ghcr.io/zyvorai/zyvor-setura-gateway:0.10.0
 gateway:
   # "auto" renders the Gateway and HTTPRoute when the GatewayClass below exists in the cluster; true or false force it.
   enabled: auto
