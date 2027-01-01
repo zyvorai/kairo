@@ -1,4 +1,4 @@
-/* Copyright 2026 Zyvor AI Labs · https://zyvor.dev */
+/* Copyright 2027 Zyvor AI Labs · https://zyvor.dev */
 /* SPDX-License-Identifier: LicenseRef-Zyvor-Production-2.0 */
 :root,[data-theme=dark]{--bg:#000;--ink:#f5f5f7;--muted:#a1a1a6;--dim:#6e6e73;--card:rgba(28,28,32,.72);--solid:#141418;--line:rgba(255,255,255,.12);--field:#1c1c20;--accent:#7d7aff;--accent2:#64d2ff;--btn:#0a84ff;--red:#ff453a;--amber:#ff9f0a;--green:#30d158;--track:#2c2c30;--shadow:0 30px 80px rgba(0,0,0,.55);--glow1:rgba(125,122,255,.28);--glow2:rgba(100,210,255,.16);color-scheme:dark}
 [data-theme=light]{--bg:#fbfbfd;--ink:#1d1d1f;--muted:#6e6e73;--dim:#86868b;--card:rgba(255,255,255,.82);--solid:#fff;--line:rgba(0,0,0,.1);--field:#f2f2f5;--accent:#5b57e6;--accent2:#0a84ff;--btn:#0071e3;--red:#d70015;--amber:#b25000;--green:#15803d;--track:#e6e6ea;--shadow:0 24px 60px rgba(0,0,0,.12);--glow1:rgba(125,122,255,.22);--glow2:rgba(100,210,255,.2);color-scheme:light}
